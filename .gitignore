@@ -1,11 +1,10 @@
 # Android build files
-android/.gradle/
-android/build/
-android/app/build/
-android/local.properties
-android/captures/
-android/assets/www/*
-!android/assets/www/.gitkeep
+devops/android/.gradle/
+devops/android/build/
+devops/android/app/build/
+devops/android/local.properties
+devops/android/captures/
+devops/android/app/src/main/assets/www/
 
 # IDE settings
 .idea/
@@ -43,6 +42,7 @@ scripts/manual_edits.json
 *.log
 
 # Built outputs
+devops/output/
 outputs/
 *.keystore
 

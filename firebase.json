@@ -3,11 +3,12 @@
     "rules": "firestore.rules"
   },
   "hosting": {
-    "public": "web",
+    "public": "app",
     "ignore": [
       "firebase.json",
       "**/.*",
-      "**/node_modules/**"
+      "**/node_modules/**",
+      "test/**"
     ],
     "headers": [
       {

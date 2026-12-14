@@ -1,0 +1,821 @@
+/* ==========================================
+   FULL VIEWPORT SONG EDITOR CANVAS
+   ========================================== */
+.song-editor-view {
+  display: none;
+  flex: 1;
+  min-height: 0;
+  flex-direction: column;
+  overflow: hidden;
+  background-color: var(--bg-primary);
+}
+
+.song-editor-view[style*="display: block"] {
+  display: flex !important;
+}
+
+.editor-top-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  height: 64px;
+  padding: 0 2rem;
+  background-color: var(--bg-secondary);
+  border-bottom: 1px solid var(--border-color);
+  flex-shrink: 0;
+  transition: background-color 0.3s ease, border-color 0.3s ease;
+}
+
+.editor-top-bar-left {
+  display: flex;
+  align-items: center;
+  gap: 1.5rem;
+}
+
+.editor-back-btn {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  color: var(--accent-color);
+  font-weight: 700;
+  background: transparent;
+  border: none;
+  cursor: pointer;
+  font-size: 0.85rem;
+  text-decoration: none;
+  transition: opacity 0.2s;
+}
+.editor-back-btn:hover {
+  opacity: 0.8;
+}
+
+.editor-top-bar-divider {
+  height: 24px;
+  width: 1px;
+  background-color: var(--border-color);
+}
+
+.editor-top-bar-links {
+  display: flex;
+  gap: 1rem;
+}
+
+.editor-top-bar-link {
+  background: transparent;
+  border: none;
+  color: var(--text-secondary);
+  font-size: 0.85rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition: color 0.2s;
+}
+.editor-top-bar-link:hover {
+  color: var(--accent-color);
+}
+
+.editor-top-bar-right {
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+}
+
+.editor-top-bar-icon {
+  color: var(--text-secondary);
+  cursor: pointer;
+  padding: 8px;
+  border-radius: 50%;
+  transition: background-color 0.2s;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.editor-top-bar-icon:hover {
+  background-color: var(--border-color);
+}
+
+.editor-scroll-container {
+  flex: 1;
+  overflow-y: auto;
+  padding: 2rem;
+  display: flex;
+  flex-direction: column;
+}
+
+.editor-card {
+  width: 100%;
+  max-width: 1200px;
+  margin: 0 auto;
+  background-color: var(--bg-surface-lowest);
+  border: 1px solid var(--border-color);
+  border-radius: 12px;
+  box-shadow: var(--shadow-lg);
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+  flex: 1 0 auto;
+}
+
+.editor-header {
+  padding: 0.75rem 1.25rem;
+  border-bottom: 1px solid var(--border-color);
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 1rem;
+  flex-wrap: wrap;
+  background-color: var(--bg-secondary);
+}
+
+.editor-compact-title {
+  font-family: 'Outfit', sans-serif;
+  font-size: 1.05rem;
+  font-weight: 700;
+  color: var(--text-primary);
+  margin: 0;
+  white-space: nowrap;
+}
+
+.editor-body {
+  padding: 1.25rem 1.5rem;
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  gap: 1rem;
+}
+
+.editor-form-row {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+  gap: 1.5rem;
+}
+
+.editor-meta-row {
+  display: grid;
+  grid-template-columns: 2fr 1.5fr 110px auto;
+  gap: 0.65rem;
+  align-items: center;
+  flex: 1;
+  min-width: 0;
+}
+
+.editor-input-compact {
+  padding: 0.45rem 0.75rem !important;
+  height: 36px;
+  font-size: 0.9rem !important;
+}
+
+@media (max-width: 768px) {
+  .editor-meta-row {
+    grid-template-columns: 1fr;
+    width: 100%;
+  }
+}
+
+.editor-rtl-pill {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  height: 36px;
+  padding: 0 0.75rem;
+  background-color: var(--bg-surface-lowest);
+  border: 1px solid var(--border-color);
+  border-radius: 8px;
+  white-space: nowrap;
+}
+
+.editor-form-group {
+  display: flex;
+  flex-direction: column;
+  gap: 0.4rem;
+}
+
+.editor-form-group label {
+  font-size: 0.75rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: var(--text-secondary);
+}
+
+.editor-input {
+  width: 100%;
+  padding: 0.75rem 1rem;
+  border-radius: 8px;
+  border: 1px solid var(--border-color);
+  background-color: var(--bg-surface-lowest);
+  color: var(--text-primary);
+  font-size: 0.95rem;
+  outline: none;
+  transition: border-color 0.2s, box-shadow 0.2s;
+}
+
+.editor-input:focus {
+  border-color: var(--accent-color);
+  box-shadow: 0 0 0 3px var(--accent-light);
+}
+
+.editor-input.rtl {
+  direction: rtl;
+  text-align: right;
+  unicode-bidi: plaintext;
+}
+
+.editor-toggle-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0.8rem 1rem;
+  background-color: var(--bg-secondary);
+  border: 1px solid var(--border-color);
+  border-radius: 8px;
+}
+
+.editor-toggle-info {
+  display: flex;
+  flex-direction: column;
+}
+
+.editor-toggle-title {
+  font-size: 0.9rem;
+  font-weight: 600;
+  color: var(--text-primary);
+}
+
+.editor-toggle-desc {
+  font-size: 0.75rem;
+  color: var(--text-secondary);
+}
+
+.editor-textarea-wrapper {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  gap: 0.5rem;
+}
+
+.editor-textarea-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+
+.editor-textarea-container {
+  position: relative;
+  border-radius: 12px;
+  border: 1px solid var(--border-color);
+  background-color: var(--bg-surface-lowest);
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  min-height: 400px;
+}
+
+.editor-textarea-control {
+  width: 100%;
+  flex: 1;
+  min-height: 400px;
+  padding: 1.5rem;
+  border: none;
+  background-color: transparent;
+  color: var(--text-primary);
+  /* Must stay var(--song-font): what you space out here is what gets rendered. */
+  font-family: var(--song-font);
+  font-size: 0.95rem;
+  line-height: 1.6;
+  resize: none;
+  outline: none;
+  tab-size: 4;
+}
+
+.editor-textarea-control.rtl {
+  direction: rtl;
+  text-align: right;
+  unicode-bidi: plaintext;
+}
+
+.editor-textarea-preview-display {
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  padding: 1.5rem;
+  background-color: var(--bg-surface-lowest);
+  color: var(--text-primary);
+  overflow-y: auto;
+  border: none;
+  outline: none;
+}
+
+/* Floating actions at bottom right of editor */
+.editor-floating-actions {
+  position: absolute;
+  right: 1.25rem;
+  bottom: 1.25rem;
+  display: flex;
+  gap: 0.5rem;
+  opacity: 0;
+  transition: opacity 0.2s ease;
+  z-index: 10;
+}
+
+/* Move to left in RTL mode */
+.editor-textarea-control.rtl ~ .editor-floating-actions {
+  right: auto;
+  left: 1.25rem;
+}
+
+.editor-textarea-container:hover .editor-floating-actions,
+.editor-floating-actions:focus-within {
+  opacity: 1;
+}
+
+/* Force visible on mobile/tablet or when active */
+@media (max-width: 1024px) {
+  .editor-floating-actions {
+    opacity: 1;
+  }
+}
+
+.editor-floating-btn {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 36px;
+  height: 36px;
+  border-radius: 8px;
+  border: 1px solid var(--border-color);
+  background-color: var(--bg-surface-lowest);
+  color: var(--text-secondary);
+  cursor: pointer;
+  box-shadow: var(--shadow);
+  transition: all 0.2s;
+}
+
+.editor-floating-btn:hover {
+  background-color: var(--bg-secondary);
+  color: var(--accent-color);
+  border-color: var(--accent-color);
+}
+
+/* Edit / export controls on an attachment chip */
+.editor-media-chip-btn {
+  font-size: 18px;
+  padding: 2px;
+  border-radius: 4px;
+  color: var(--text-secondary);
+  cursor: pointer;
+}
+
+.editor-media-chip-btn:hover,
+.editor-media-chip-btn:focus-visible {
+  color: var(--accent-color);
+  background-color: var(--accent-light);
+  outline: none;
+}
+
+/* MusicXML score editor modal */
+#musicxml-editor-modal {
+  z-index: 600; /* above the song editor and its floating actions */
+}
+
+#musicxml-editor-modal .modal-content {
+  max-width: 1100px;
+  width: 95%;
+  max-height: 95vh;
+  padding: 1rem 1.25rem;
+  overflow: hidden;
+}
+
+.musicxml-editor-header {
+  gap: 0.75rem;
+}
+
+.musicxml-editor-header h2 {
+  flex: 1;
+  min-width: 0;
+  font-size: 1.1rem;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.musicxml-editor-header .btn {
+  flex: 0 0 auto;
+}
+
+#musicxml-editor-close-btn {
+  padding: 0.4rem;
+}
+
+.musicxml-editor-preview {
+  position: relative;
+  flex: 0 0 auto;
+  max-height: 38vh;
+  overflow-y: auto;
+}
+
+/* Notation tab: the score IS the workspace, so it takes the room the chord
+   and lyric lists would otherwise have had. */
+#musicxml-editor-modal.musicxml-notation-active .musicxml-editor-preview {
+  flex: 1 1 auto;
+  max-height: none;
+  min-height: 200px;
+}
+
+#musicxml-editor-modal.musicxml-notation-active .musicxml-notation-panel {
+  flex: 0 0 auto;
+  overflow: visible;
+}
+
+.musicxml-editor-preview .song-musicxml-container {
+  margin: 0;
+  min-height: 120px;
+}
+
+.musicxml-editor-tabs {
+  display: flex;
+  gap: 0.25rem;
+  border-bottom: 1px solid var(--border-color);
+}
+
+.musicxml-editor-tab {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  padding: 0.5rem 0.9rem;
+  border: none;
+  border-bottom: 2px solid transparent;
+  background: transparent;
+  color: var(--text-secondary);
+  font-size: 0.85rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.musicxml-editor-tab .material-symbols-outlined {
+  font-size: 18px;
+}
+
+.musicxml-editor-tab.active {
+  color: var(--accent-color);
+  border-bottom-color: var(--accent-color);
+}
+
+.musicxml-editor-panel {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+  flex: 1;
+  min-height: 0;
+  overflow: hidden;
+}
+
+.musicxml-editor-columns {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 1rem;
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+}
+
+.musicxml-editor-column h3 {
+  margin: 0 0 0.5rem;
+  font-size: 0.75rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: var(--text-secondary);
+}
+
+.musicxml-editor-list {
+  display: flex;
+  flex-direction: column;
+  gap: 0.4rem;
+}
+
+.musicxml-editor-row {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.musicxml-editor-measure {
+  flex: 0 0 3.2rem;
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 0.75rem;
+  color: var(--text-secondary);
+}
+
+.musicxml-editor-input {
+  flex: 1;
+  min-width: 0;
+  padding: 0.4rem 0.6rem;
+  font-size: 0.85rem;
+}
+
+.musicxml-editor-syllables {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.35rem;
+  flex: 1;
+  min-width: 0;
+}
+
+.musicxml-editor-syllables .musicxml-editor-input {
+  flex: 0 1 6.5rem;
+}
+
+.musicxml-editor-empty {
+  font-size: 0.85rem;
+  font-style: italic;
+  color: var(--text-secondary);
+}
+
+.musicxml-editor-panel-footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  flex-wrap: wrap;
+}
+
+.musicxml-editor-panel-footer .btn {
+  flex: 0 0 auto;
+}
+
+.musicxml-editor-hint,
+.musicxml-editor-xml-error {
+  flex: 1;
+  min-width: 12rem;
+  font-size: 0.75rem;
+  color: var(--text-secondary);
+}
+
+.musicxml-editor-xml-error {
+  color: #dc2626;
+  font-family: 'JetBrains Mono', monospace;
+  white-space: pre-wrap;
+}
+
+.musicxml-editor-xml-error:empty {
+  display: none;
+}
+
+.musicxml-editor-xml {
+  flex: 1;
+  min-height: 220px;
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 0.78rem;
+  line-height: 1.4;
+  white-space: pre;
+  overflow: auto;
+  resize: vertical;
+  direction: ltr;
+  text-align: left;
+  tab-size: 2;
+}
+
+@media (max-width: 600px) {
+  #musicxml-editor-modal .modal-content {
+    width: 100%;
+    max-height: 100vh;
+    border-radius: 0;
+    padding: 0.75rem;
+  }
+
+  .musicxml-editor-preview {
+    max-height: 30vh;
+  }
+
+  .musicxml-editor-columns {
+    grid-template-columns: 1fr;
+  }
+}
+
+
+/* ==========================================================================
+   NOTATION EDITING (score editor, Notation tab)
+   The selection and the bar warnings are overlay divs inside the score
+   container -- never marks in OSMD's SVG, which it wipes on every render.
+   The container keeps a white ground under every theme, so these colours are
+   fixed rather than themed: they have to read on white in light, dark, oled
+   and sepia alike.
+   ========================================================================== */
+
+.musicxml-notation-overlay {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 0;
+  height: 0;
+  overflow: visible;
+  pointer-events: none;
+}
+
+.musicxml-notation-select {
+  position: absolute;
+  box-sizing: border-box;
+  border: 2px solid #e11d48;
+  border-radius: 4px;
+  background-color: rgba(225, 29, 72, 0.14);
+  box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.85);
+}
+
+.musicxml-notation-select.is-harmony {
+  border-color: #1d4ed8;
+  background-color: rgba(29, 78, 216, 0.14);
+}
+
+.musicxml-notation-select.is-measure {
+  border-style: dashed;
+  border-color: #6d28d9;
+  background-color: rgba(109, 40, 217, 0.08);
+}
+
+.musicxml-notation-overlay.is-dragging .musicxml-notation-select {
+  opacity: 0.55;
+}
+
+.musicxml-notation-warn {
+  position: absolute;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 50%;
+  background-color: #b45309;
+  color: #ffffff;
+  font-size: 11px;
+  font-weight: 700;
+  line-height: 1;
+}
+
+.musicxml-notation-panel {
+  gap: 0.5rem;
+}
+
+.musicxml-notation-panel:focus {
+  outline: none;
+}
+
+.musicxml-notation-toolbar,
+.musicxml-notation-rows {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+
+.musicxml-notation-rows {
+  flex-direction: column;
+}
+
+.musicxml-notation-group,
+.musicxml-notation-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.25rem;
+}
+
+.musicxml-notation-group {
+  padding: 0.15rem;
+  border: 1px solid var(--border-color);
+  border-radius: 10px;
+  background-color: var(--bg-primary);
+}
+
+.musicxml-notation-row {
+  gap: 0.35rem;
+}
+
+/* Tap targets stay >= 32px square on a touch screen. */
+.musicxml-notation-btn {
+  min-width: 32px;
+  min-height: 32px;
+  padding: 0.3rem 0.55rem;
+  border: 1px solid transparent;
+  border-radius: 8px;
+  background-color: transparent;
+  color: var(--text-primary);
+  font-family: inherit;
+  font-size: 0.8rem;
+  font-weight: 600;
+  line-height: 1;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.musicxml-notation-row .musicxml-notation-btn {
+  border-color: var(--border-color);
+  background-color: var(--bg-primary);
+}
+
+.musicxml-notation-btn .material-symbols-outlined {
+  font-size: 18px;
+}
+
+.musicxml-notation-btn:hover:not(:disabled) {
+  background-color: var(--accent-light);
+  border-color: var(--accent-color);
+}
+
+.musicxml-notation-btn:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+
+.musicxml-notation-label {
+  font-size: 0.72rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--text-secondary);
+}
+
+.musicxml-notation-num {
+  width: 3.4rem;
+  min-width: 3.4rem;
+  padding: 0.3rem 0.4rem;
+  font-size: 0.8rem;
+}
+
+.musicxml-notation-chord {
+  flex: 0 1 8rem;
+  min-width: 5rem;
+  padding: 0.3rem 0.5rem;
+  font-size: 0.8rem;
+}
+
+.musicxml-notation-status {
+  flex: 0 0 auto;
+  padding: 0.4rem 0.6rem;
+  border-radius: 8px;
+  background-color: var(--bg-primary);
+  border: 1px solid var(--border-color);
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 0.75rem;
+  color: var(--text-primary);
+  direction: ltr;
+  text-align: left;
+  white-space: nowrap;
+  overflow-x: auto;
+}
+
+/* Notation never mirrors, whatever the song's direction. */
+#musicxml-editor-modal.musicxml-notation-active .musicxml-editor-preview,
+.musicxml-notation-panel {
+  direction: ltr;
+}
+
+@media (max-width: 600px) {
+  /* Below this the staff is unreadable, so the score scrolls sideways in its
+     own box rather than being squeezed. */
+  #musicxml-editor-modal.musicxml-notation-active .musicxml-editor-preview {
+    min-height: 150px;
+  }
+
+  .musicxml-editor-preview .song-musicxml-container {
+    min-width: 460px;
+  }
+
+  #musicxml-editor-modal.musicxml-notation-active .musicxml-editor-preview {
+    overflow: auto;
+  }
+
+  .musicxml-notation-chord {
+    flex: 1 1 6rem;
+  }
+}
+
+.editor-footer {
+  padding: 1.5rem 2rem;
+  border-top: 1px solid var(--border-color);
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  background-color: var(--bg-secondary);
+}
+
+.btn-text-link-danger {
+  background: transparent !important;
+  border: none !important;
+  color: #ef4444 !important;
+  font-weight: 600;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  cursor: pointer;
+  transition: opacity 0.2s;
+  padding: 0.5rem 0;
+}
+.btn-text-link-danger:hover {
+  opacity: 0.8;
+  background: transparent !important;
+}
+
+
+

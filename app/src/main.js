@@ -1,0 +1,1985 @@
+/**
+ * main.js
+ * Application bootstrap, song list rendering, HTML export, and UI event bindings.
+ */
+
+async function init() {
+  loadSettings();
+
+  try {
+    db = await initDB();
+  } catch (error) {
+    console.error("Local IndexedDB failed:", error);
+    db = null;
+  }
+
+  let defaultSongs = window.defaultSongs || [];
+  let deletedSongIds = [];
+  try {
+    deletedSongIds = JSON.parse(localStorage.getItem('deletedSongIds') || '[]');
+  } catch (e) {}
+  defaultSongs = defaultSongs.filter(s => !deletedSongIds.includes(s.id));
+  state.songs = [...defaultSongs];
+
+  if (db) {
+    try {
+      const localSongs = await dbGetAllSongs(db);
+      if (localSongs && localSongs.length > 0) {
+        const merged = new Map();
+        state.songs.forEach(s => merged.set(s.id, s));
+        localSongs.forEach(s => merged.set(s.id, s));
+        state.songs = Array.from(merged.values());
+      }
+    } catch (error) {
+      console.error("Error loading local IndexedDB songs:", error);
+    }
+  }
+
+  state.filteredSongs = [...state.songs];
+  sortSongs();
+  if (state.songs.length > 0) {
+    const lastViewedId = localStorage.getItem('lastViewedSongId');
+    const exists = state.songs.some(s => s.id === lastViewedId);
+    state.currentSongId = exists ? lastViewedId : state.songs[0].id;
+  }
+
+  bindEvents(db);
+  renderSidebar();
+  renderSongList();
+  renderActiveSong();
+
+  initAuthAndSync();
+
+  const handleResponsiveLayout = () => {
+    const mobileQuery = window.matchMedia('(max-width: 768px)');
+    const toolbarActions = el.toolbarActions;
+    const toolbar = document.querySelector('.toolbar');
+
+    if (!toolbarActions || !toolbar) return;
+
+    const moveLayout = (isMobile) => {
+      if (isMobile) {
+        if (toolbarActions.parentElement !== document.body) {
+          document.body.appendChild(toolbarActions);
+        }
+      } else {
+        if (toolbarActions.parentElement !== toolbar) {
+          toolbar.appendChild(toolbarActions);
+        }
+      }
+    };
+
+    mobileQuery.addEventListener('change', (e) => moveLayout(e.matches));
+    moveLayout(mobileQuery.matches);
+  };
+  handleResponsiveLayout();
+}
+
+function sortSongs() {
+  const sortFn = (a, b) => {
+    const aFav = state.favorites.includes(a.id);
+    const bFav = state.favorites.includes(b.id);
+    if (aFav && !bFav) return -1;
+    if (!aFav && bFav) return 1;
+    return a.title.localeCompare(b.title);
+  };
+  state.songs.sort(sortFn);
+  state.filteredSongs.sort(sortFn);
+}
+
+function loadSettings() {
+  // Theme
+  const savedTheme = localStorage.getItem('theme') || 'light';
+  state.theme = savedTheme;
+  el.themeSelect.value = savedTheme;
+  document.documentElement.setAttribute('data-theme', savedTheme);
+
+  // Font Size
+  const savedFontSize = parseFloat(localStorage.getItem('fontSize')) || 1.0;
+  state.fontSize = savedFontSize;
+  updateFontSizeUI();
+
+  // Flat/Sharp preference
+  const savedPreferFlats = localStorage.getItem('preferFlats') === 'true';
+  state.preferFlats = savedPreferFlats;
+  if (el.enharmonicToggleBtn) el.enharmonicToggleBtn.textContent = savedPreferFlats ? 'b' : '#';
+
+  // Instrument selection
+  const savedInstrument = localStorage.getItem('instrument') || 'guitar';
+  state.instrument = savedInstrument;
+  if (el.instrumentSelect) {
+    el.instrumentSelect.value = savedInstrument;
+  }
+}
+
+
+function bindEvents(db) {
+  // Synchronized Search Handler
+  const performSearch = (query, sourceInput) => {
+    const cleanQuery = query.toLowerCase().trim();
+
+    // Sync query values across both inputs
+    if (sourceInput === el.searchInput && el.toolbarSearchInput) {
+      el.toolbarSearchInput.value = query;
+    } else if (sourceInput === el.toolbarSearchInput && el.searchInput) {
+      el.searchInput.value = query;
+    }
+
+    if (cleanQuery.length < 3) {
+      state.filteredSongs = [...state.songs];
+      if (el.toolbarSearchDropdown) {
+        el.toolbarSearchDropdown.innerHTML = '';
+        el.toolbarSearchDropdown.style.display = 'none';
+      }
+    } else {
+      // Every field is coerced: a song restored from a hand-made backup or a
+      // JSON import can be missing artist/key entirely, and one undefined field
+      // used to throw here and take the whole search box down with it.
+      state.filteredSongs = state.songs.filter(song =>
+        String(song.title || '').toLowerCase().includes(cleanQuery) ||
+        String(song.artist || '').toLowerCase().includes(cleanQuery) ||
+        String(song.key || '').toLowerCase().includes(cleanQuery)
+      );
+
+      // Update floating dropdown for toolbar search
+      if (el.toolbarSearchDropdown) {
+        el.toolbarSearchDropdown.innerHTML = '';
+        if (state.filteredSongs.length === 0) {
+          el.toolbarSearchDropdown.innerHTML = '<div style="padding: 0.8rem; text-align: center; color: var(--text-secondary); font-size: 0.8rem;">No results found.</div>';
+        } else {
+          state.filteredSongs.forEach(song => {
+            const dropdownItem = document.createElement('div');
+            dropdownItem.className = 'search-dropdown-item';
+
+            // Clean display values
+            const cleanTitle = escapeHTML(song.title);
+            const cleanArtist = escapeHTML(song.artist);
+
+            dropdownItem.innerHTML = `
+              <div class="title">${cleanTitle}</div>
+              <div class="artist">${cleanArtist}</div>
+            `;
+
+            dropdownItem.addEventListener('click', () => {
+              // Open selected song
+              state.currentSongId = song.id;
+              localStorage.setItem('lastViewedSongId', song.id);
+
+              // Reset transposition and scroll state
+              state.transposeOffset = 0;
+              el.transposeVal.textContent = '0';
+              if (state.isScrolling) toggleAutoScroll();
+
+              renderSongList();
+              renderActiveSong();
+
+              // Reset search queries and hide dropdown
+              el.toolbarSearchInput.value = '';
+              if (el.searchInput) el.searchInput.value = '';
+              el.toolbarSearchDropdown.innerHTML = '';
+              el.toolbarSearchDropdown.style.display = 'none';
+              state.filteredSongs = [...state.songs];
+              renderSongList();
+
+              // Close settings bottom sheet if open
+              if (el.toolbarActions) {
+                el.toolbarActions.classList.remove('active');
+                el.bottomSheetBackdrop.classList.remove('active');
+              }
+            });
+            el.toolbarSearchDropdown.appendChild(dropdownItem);
+          });
+        }
+        el.toolbarSearchDropdown.style.display = 'block';
+      }
+    }
+    renderSongList();
+  };
+
+  if (el.searchInput) {
+    el.searchInput.addEventListener('input', (e) => {
+      performSearch(e.target.value, el.searchInput);
+    });
+  }
+  if (el.toolbarSearchInput) {
+    el.toolbarSearchInput.addEventListener('input', (e) => {
+      performSearch(e.target.value, el.toolbarSearchInput);
+    });
+    el.toolbarSearchInput.addEventListener('focus', () => {
+      const query = el.toolbarSearchInput.value.toLowerCase().trim();
+      if (query.length >= 3) {
+        performSearch(el.toolbarSearchInput.value, el.toolbarSearchInput);
+      }
+    });
+  }
+
+  // Close search dropdowns when clicking outside
+  document.addEventListener('click', (e) => {
+    if (el.toolbarSearchDropdown && !e.target.closest('.search-wrapper')) {
+      el.toolbarSearchDropdown.style.display = 'none';
+    }
+    if (el.setlistAddSongDropdown && !e.target.closest('#setlist-add-song-search') && !e.target.closest('#setlist-add-song-dropdown')) {
+      el.setlistAddSongDropdown.style.display = 'none';
+    }
+  });
+
+  // Theme selection
+  el.themeSelect.addEventListener('change', (e) => {
+    const theme = e.target.value;
+    state.theme = theme;
+    document.documentElement.setAttribute('data-theme', theme);
+    localStorage.setItem('theme', theme);
+  });
+
+  // Instrument selection
+  if (el.instrumentSelect) {
+    el.instrumentSelect.addEventListener('change', (e) => {
+      const instrument = e.target.value;
+      state.instrument = instrument;
+      localStorage.setItem('instrument', instrument);
+
+      // If there is an active tooltip, update its content immediately
+      if (state.activeTooltipChord) {
+        const svgHtml = window.ChordDB.renderChordDiagram(state.activeTooltipChord, state.instrument);
+        el.chordTooltip.innerHTML = svgHtml;
+
+        // Reposition tooltip since dimensions change between guitar (130px) and piano (230px)
+        const targetEl = state.pinnedChordElement || state.hoveredChordElement;
+        if (targetEl) {
+          positionTooltip(targetEl);
+        }
+      }
+    });
+  }
+
+  // Font Controls
+  el.fontDecBtn.addEventListener('click', () => {
+    if (state.fontSize > 0.4) {
+      state.fontSize = parseFloat((state.fontSize - 0.1).toFixed(1));
+      updateFontSizeUI();
+    }
+  });
+  el.fontIncBtn.addEventListener('click', () => {
+    if (state.fontSize < 2.0) {
+      state.fontSize = parseFloat((state.fontSize + 0.1).toFixed(1));
+      updateFontSizeUI();
+    }
+  });
+
+  // Transpose Controls
+  el.transposeDecBtn.addEventListener('click', () => {
+    if (state.transposeOffset > -11) {
+      state.transposeOffset--;
+      updateTransposeUI();
+    }
+  });
+  el.transposeIncBtn.addEventListener('click', () => {
+    if (state.transposeOffset < 11) {
+      state.transposeOffset++;
+      updateTransposeUI();
+    }
+  });
+  if (el.enharmonicToggleBtn) {
+    el.enharmonicToggleBtn.addEventListener('click', () => {
+      state.preferFlats = !state.preferFlats;
+      el.enharmonicToggleBtn.textContent = state.preferFlats ? 'b' : '#';
+      localStorage.setItem('preferFlats', state.preferFlats);
+      renderActiveSong();
+    });
+  }
+
+  // Auto Scroll Slider
+  el.scrollSpeedSlider.addEventListener('input', (e) => {
+    state.scrollSpeed = parseInt(e.target.value);
+    if (el.fullscreenScrollSpeedSlider) {
+      el.fullscreenScrollSpeedSlider.value = e.target.value;
+    }
+  });
+
+  if (el.fullscreenScrollSpeedSlider) {
+    el.fullscreenScrollSpeedSlider.addEventListener('input', (e) => {
+      state.scrollSpeed = parseInt(e.target.value);
+      if (el.scrollSpeedSlider) {
+        el.scrollSpeedSlider.value = e.target.value;
+      }
+    });
+  }
+
+  // Auto Scroll Toggle
+  el.scrollToggleBtn.addEventListener('click', () => {
+    toggleAutoScroll();
+  });
+
+  if (el.fullscreenScrollToggleBtn) {
+    el.fullscreenScrollToggleBtn.addEventListener('click', () => {
+      toggleAutoScroll();
+    });
+  }
+
+  // Synchronize scroll accumulator on manual user scroll to prevent scroll fighting
+  el.songViewport.addEventListener('scroll', () => {
+    if (state.isScrolling) {
+      const currentScroll = el.songViewport.scrollTop;
+      const diff = Math.abs(currentScroll - state.lastSetScrollTop);
+      if (diff > 2) {
+        state.scrollAccumulator = currentScroll;
+      }
+      state.lastSetScrollTop = currentScroll;
+    }
+  });
+
+  // Wake Lock Button
+  el.wakeLockBtn.addEventListener('click', () => {
+    toggleWakeLock();
+  });
+
+  // Mobile Nav Buttons
+  el.showSidebarBtn.addEventListener('click', () => el.sidebar.classList.add('active'));
+  el.hideSidebarBtn.addEventListener('click', () => el.sidebar.classList.remove('active'));
+
+  // Mobile Settings Drawer Event Listeners
+  if (el.mobileSettingsBtn) {
+    el.mobileSettingsBtn.addEventListener('click', () => {
+      el.toolbarActions.classList.add('active');
+      el.bottomSheetBackdrop.classList.add('active');
+    });
+  }
+  if (el.closeSettingsBtn) {
+    el.closeSettingsBtn.addEventListener('click', () => {
+      el.toolbarActions.classList.remove('active');
+      el.bottomSheetBackdrop.classList.remove('active');
+    });
+  }
+  if (el.bottomSheetBackdrop) {
+    el.bottomSheetBackdrop.addEventListener('click', () => {
+      el.toolbarActions.classList.remove('active');
+      el.bottomSheetBackdrop.classList.remove('active');
+    });
+  }
+
+  // Maximize / Fullscreen toggle
+  if (el.maximizeBtn) {
+    el.maximizeBtn.addEventListener('click', () => {
+      toggleFullscreen(true);
+    });
+  }
+  if (el.restoreBtn) {
+    el.restoreBtn.addEventListener('click', () => {
+      toggleFullscreen(false);
+    });
+  }
+
+  // Escape key to exit fullscreen
+  document.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape' && state.isFullscreen) {
+      toggleFullscreen(false);
+    }
+  });
+
+  // Modals opening/closing
+  el.newSongBtn.addEventListener('click', () => openSongModal());
+  if (el.closeModalBtn) el.closeModalBtn.addEventListener('click', () => closeSongModal());
+  el.cancelModalBtn.addEventListener('click', () => closeSongModal());
+  if (el.editorBackBtn) el.editorBackBtn.addEventListener('click', () => closeSongModal());
+
+  const editorThemeToggleBtn = document.getElementById('editor-theme-toggle-btn');
+  if (editorThemeToggleBtn) {
+    editorThemeToggleBtn.addEventListener('click', () => {
+      const currentTheme = document.documentElement.getAttribute('data-theme') || 'light';
+      const newTheme = (currentTheme === 'light') ? 'dark' : 'light';
+      state.theme = newTheme;
+      document.documentElement.setAttribute('data-theme', newTheme);
+      localStorage.setItem('theme', newTheme);
+      if (el.themeSelect) el.themeSelect.value = newTheme;
+      editorThemeToggleBtn.textContent = newTheme === 'light' ? 'light_mode' : 'dark_mode';
+    });
+  }
+
+  const editorFullscreenToggleBtn = document.getElementById('editor-fullscreen-toggle-btn');
+  if (editorFullscreenToggleBtn) {
+    editorFullscreenToggleBtn.addEventListener('click', () => {
+      toggleFullscreen(!state.isFullscreen);
+    });
+  }
+
+  // Editor Preview and Formatting Event Bindings
+  if (el.editorPreviewToggleBtn && el.editorPreviewDisplay && el.formText) {
+    el.editorPreviewToggleBtn.addEventListener('click', (e) => {
+      e.preventDefault();
+      const isPreview = el.editorPreviewDisplay.style.display !== 'none';
+      if (isPreview) {
+        // Switch back to edit mode
+        el.editorPreviewDisplay.style.display = 'none';
+        el.formText.style.display = 'block';
+        const span = el.editorPreviewToggleBtn.querySelector('span');
+        if (span) span.textContent = 'visibility';
+        el.editorPreviewToggleBtn.title = 'Preview Mode';
+      } else {
+        // Switch to preview mode
+        renderEditorPreview();
+        const span = el.editorPreviewToggleBtn.querySelector('span');
+        if (span) span.textContent = 'edit';
+        el.editorPreviewToggleBtn.title = 'Edit Mode';
+      }
+    });
+  }
+
+  // Dashboard shortcuts
+  if (el.dashboardNewSetlistBtn) {
+    el.dashboardNewSetlistBtn.addEventListener('click', () => {
+      if (el.newSetlistBtn) el.newSetlistBtn.click();
+    });
+  }
+  if (el.dashboardImportSetlistBtn) {
+    el.dashboardImportSetlistBtn.addEventListener('click', () => {
+      if (el.mainImportSetlistBtn) el.mainImportSetlistBtn.click();
+    });
+  }
+  if (el.formRtl) {
+    el.formRtl.addEventListener('change', () => {
+      updateFormTextDirection();
+    });
+  }
+
+  // Editor formatting toolbar selection wrapping helper
+  const wrapTextSelection = (tag) => {
+    const textarea = el.formText;
+    if (!textarea) return;
+
+    let start = textarea.selectionStart;
+    let end = textarea.selectionEnd;
+    let fullText = textarea.value;
+
+    // 1. Expand selection if immediately bounded by known tags
+    let expanded = true;
+    while(expanded) {
+      expanded = false;
+      const tLen = 2;
+      
+      const before = start >= tLen ? fullText.substring(start - tLen, start) : '';
+      const after = end <= fullText.length - tLen ? fullText.substring(end, end + tLen) : '';
+      
+      for (const t of ['**', '==', '%%']) {
+        if (before === t && after === t) {
+          start -= tLen;
+          end += tLen;
+          expanded = true;
+          break;
+        }
+      }
+    }
+
+    let selectedText = fullText.substring(start, end);
+
+    // 2. Check if we are toggling OFF the exact requested tag
+    const strippedSelected = selectedText.trim();
+    const isTogglingOff = strippedSelected.startsWith(tag) && strippedSelected.endsWith(tag) && strippedSelected.length >= tag.length * 2;
+
+    // 3. Clean all formatting tags from the text to prevent nesting
+    const cleanText = selectedText.replace(/\*\*|==|%%/g, '');
+
+    // 4. Extract spaces from the cleaned text so we put tags INSIDE the spaces
+    const leadingSpacesMatch = cleanText.match(/^\s*/);
+    const trailingSpacesMatch = cleanText.match(/\s*$/);
+    const leadingSpaces = leadingSpacesMatch ? leadingSpacesMatch[0] : '';
+    const trailingSpaces = trailingSpacesMatch ? trailingSpacesMatch[0] : '';
+    
+    let coreText = cleanText.substring(leadingSpaces.length, cleanText.length - trailingSpaces.length);
+
+    let replacementCore = coreText;
+    if (!isTogglingOff) {
+      if (coreText.length > 0) {
+        replacementCore = tag + coreText + tag;
+      } else {
+        replacementCore = tag + tag;
+      }
+    }
+
+    const replacement = leadingSpaces + replacementCore + trailingSpaces;
+
+    textarea.focus();
+    textarea.setRangeText(replacement, start, end, 'select');
+  };
+
+  if (el.editorBoldBtn) {
+    el.editorBoldBtn.addEventListener('click', (e) => {
+      e.preventDefault();
+      wrapTextSelection('**');
+    });
+  }
+
+  if (el.editorHighlightBtn) {
+    el.editorHighlightBtn.addEventListener('click', (e) => {
+      e.preventDefault();
+      wrapTextSelection('==');
+    });
+  }
+
+  if (el.editorHighlightGreenBtn) {
+    el.editorHighlightGreenBtn.addEventListener('click', (e) => {
+      e.preventDefault();
+      wrapTextSelection('%%');
+    });
+  }
+
+
+
+  // Click on import button triggers file selection
+  if (el.editorImportXmlBtn && el.editorXmlInput) {
+    el.editorImportXmlBtn.addEventListener('click', (e) => {
+      e.preventDefault();
+      el.editorXmlInput.click();
+    });
+
+    // Handle selected file
+    el.editorXmlInput.addEventListener('change', (e) => {
+      const file = e.target.files[0];
+      if (!file) return;
+
+      const reader = new FileReader();
+      reader.onload = (evt) => {
+        let dataUrl = evt.target.result;
+        if (file.name.toLowerCase().endsWith('.mxl')) {
+            dataUrl = dataUrl.replace(/^data:[^;]*;/, 'data:application/mxl;');
+        }
+        insertMusicXMLToken({ name: file.name, data: dataUrl });
+        el.editorXmlInput.value = '';
+      };
+      reader.onerror = () => {
+        showToast("Failed to read MusicXML file.");
+        el.editorXmlInput.value = '';
+      };
+      reader.readAsDataURL(file);
+    });
+  }
+
+  // Save Song Button
+  el.saveSongBtn.addEventListener('click', async () => {
+    const title = el.formTitle.value.trim();
+    const artist = el.formArtist.value.trim() || 'Unknown Artist';
+    const key = el.formKey.value.trim();
+    const isRTL = el.formRtl.checked;
+    const rawText = getRawTextFromEditor();
+
+    if (!title || !rawText.trim()) {
+      showToast("Title and lyrics content are required.");
+      return;
+    }
+
+    const isSetlistEdit = !!(state.activeSetlistId && state.activeSetlistSongIndex !== null);
+    if (isSetlistEdit) {
+      const setlist = state.setlists.find(s => s.id === state.activeSetlistId);
+      if (setlist && setlist.songs[state.activeSetlistSongIndex]) {
+        const item = setlist.songs[state.activeSetlistSongIndex];
+        const remarks = el.formRemarks ? el.formRemarks.value.trim() : '';
+
+        // Save overrides in the setlist song item
+        item.title = title;
+        item.artist = artist;
+        item.key = key;
+        item.isRTL = isRTL;
+        item.rawText = rawText;
+        item.remarks = remarks;
+
+        try {
+          await dbPutSetlist(db, setlist);
+          showToast("Setlist song updated.");
+          closeSongModal();
+          renderSetlistEditor();
+          renderActiveSong();
+        } catch (e) {
+          console.error(e);
+          showToast("Failed to save setlist song.");
+        }
+      }
+      return;
+    }
+
+    const id = el.editSongId.value || 'custom_' + Date.now();
+    const originalSong = state.songs.find(s => s.id === id);
+    const filename = originalSong ? originalSong.filename : null;
+
+    // Spread the existing record first so fields the editor does not surface
+    // survive the save. `bpm` is the one that bites: the metronome writes it
+    // onto the song, and rebuilding the object from the six form fields dropped
+    // it every time the song was edited.
+    const song = { ...(originalSong || {}), id, title, artist, key, isRTL, rawText };
+    if (filename) song.filename = filename;
+
+    if (state.currentUser && !state.currentUser.isAnonymous && typeof dbFirestore !== 'undefined' && dbFirestore) {
+      song.ownerId = originalSong ? (originalSong.ownerId || state.currentUser.uid) : state.currentUser.uid;
+      try {
+        await dbFirestore.collection('songs').doc(id).set(song);
+        showToast("Song saved to cloud.");
+        closeSongModal();
+      } catch (err) {
+        console.error(err);
+        showToast("Failed to save to cloud.");
+      }
+    } else {
+      const isLocalOrDev = location.hostname === 'localhost' || location.hostname === '127.0.0.1' || location.protocol === 'file:' || location.hostname === 'appassets.androidplatform.net';
+      if (isLocalOrDev) {
+        // Remove from deletedSongIds in localStorage (if it was there)
+        let deletedSongIds = [];
+        try {
+          deletedSongIds = JSON.parse(localStorage.getItem('deletedSongIds') || '[]');
+        } catch (e) {}
+        if (deletedSongIds.includes(id)) {
+          deletedSongIds = deletedSongIds.filter(x => x !== id);
+          localStorage.setItem('deletedSongIds', JSON.stringify(deletedSongIds));
+        }
+
+        // Save to IndexedDB
+        if (db) {
+          try {
+            await dbPutSong(db, song);
+          } catch (e) {
+            console.error("Failed to save to IndexedDB:", e);
+          }
+        }
+
+        // If running on local dev server, call save-song API
+        if (location.hostname === 'localhost' || location.hostname === '127.0.0.1') {
+          try {
+            const response = await fetch('/api/save-song', {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify(song)
+            });
+            if (!response.ok) throw new Error("Server save failed");
+            showToast("Song saved locally & synced with disk.");
+          } catch (err) {
+            console.error("Local sync save failed:", err);
+            showToast("Song saved locally (disk sync failed).");
+          }
+        } else {
+          showToast("Song saved locally.");
+        }
+
+        // Update local state and refresh UI immediately
+        const idx = state.songs.findIndex(s => s.id === id);
+        if (idx !== -1) {
+          state.songs[idx] = song;
+        } else {
+          state.songs.push(song);
+        }
+        state.filteredSongs = [...state.songs];
+        sortSongs();
+
+        state.currentSongId = id;
+        localStorage.setItem('lastViewedSongId', id);
+
+        renderSidebar();
+        renderSongList();
+        renderActiveSong();
+        closeSongModal();
+      } else {
+        showToast("Guests cannot save songs.");
+      }
+    }
+  });
+
+
+  // Delete Song Button
+  el.deleteSongBtn.addEventListener('click', async () => {
+    const id = el.editSongId.value;
+    if (!id) return;
+
+    const isSetlistEdit = !!(state.activeSetlistId && state.activeSetlistSongIndex !== null);
+    if (isSetlistEdit) {
+      if (confirm("Are you sure you want to remove this song from the setlist?")) {
+        const setlist = state.setlists.find(s => s.id === state.activeSetlistId);
+        if (setlist && setlist.songs[state.activeSetlistSongIndex]) {
+          setlist.songs.splice(state.activeSetlistSongIndex, 1);
+          try {
+            await dbPutSetlist(db, setlist);
+            showToast("Song removed from setlist.");
+            closeSongModal();
+            renderSetlistEditor();
+            if (state.currentSongId) renderActiveSong();
+          } catch (e) {
+            console.error(e);
+            showToast("Failed to remove song from setlist.");
+          }
+        }
+      }
+      return;
+    }
+
+    if (confirm("Are you sure you want to delete this song permanently?")) {
+      const isLocalOrDev = location.hostname === 'localhost' || location.hostname === '127.0.0.1' || location.protocol === 'file:' || location.hostname === 'appassets.androidplatform.net';
+      let cloudSuccess = false;
+
+      if (state.currentUser && state.currentUser.email === 'ohad.manor@gmail.com' && typeof dbFirestore !== 'undefined' && dbFirestore) {
+        try {
+          // Mark the song as deleted in Firestore (works for both default and custom songs)
+          await dbFirestore.collection('songs').doc(id).set({
+            id,
+            deleted: true,
+            ownerId: state.currentUser.uid
+          });
+          
+          // Also track in localStorage so it stays deleted even offline
+          let deletedSongIds = [];
+          try {
+            deletedSongIds = JSON.parse(localStorage.getItem('deletedSongIds') || '[]');
+          } catch (e) {}
+          if (!deletedSongIds.includes(id)) {
+            deletedSongIds.push(id);
+            localStorage.setItem('deletedSongIds', JSON.stringify(deletedSongIds));
+          }
+
+          if (db) {
+            try {
+              await dbDeleteSong(db, id);
+            } catch (e) {
+              console.error("Failed to delete from IndexedDB:", e);
+            }
+          }
+
+          showToast("Song deleted from cloud.");
+          cloudSuccess = true;
+
+          state.songs = state.songs.filter(s => s.id !== id);
+          state.filteredSongs = state.filteredSongs.filter(s => s.id !== id);
+
+          if (state.currentSongId === id) {
+            state.currentSongId = state.songs.length > 0 ? state.songs[0].id : null;
+            if (state.currentSongId) {
+              localStorage.setItem('lastViewedSongId', state.currentSongId);
+            } else {
+              localStorage.removeItem('lastViewedSongId');
+            }
+          }
+
+          renderSidebar();
+          renderSongList();
+          renderActiveSong();
+          closeSongModal();
+        } catch (err) {
+          console.error("Cloud delete failed:", err);
+          showToast("Cloud delete failed: " + (err.message || err.code || 'unknown error'));
+        }
+      } 
+      
+      if (!cloudSuccess) {
+        if (isLocalOrDev) {
+          if (!id.startsWith('custom_')) {
+            let deletedSongIds = [];
+            try {
+              deletedSongIds = JSON.parse(localStorage.getItem('deletedSongIds') || '[]');
+            } catch (e) {}
+            if (!deletedSongIds.includes(id)) {
+              deletedSongIds.push(id);
+              localStorage.setItem('deletedSongIds', JSON.stringify(deletedSongIds));
+            }
+          }
+
+          if (db) {
+            try {
+              await dbDeleteSong(db, id);
+            } catch (e) {
+              console.error("Failed to delete from IndexedDB:", e);
+            }
+          }
+
+          if (location.hostname === 'localhost' || location.hostname === '127.0.0.1') {
+            try {
+              const response = await fetch('/api/delete-song', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ id })
+              });
+              if (!response.ok) throw new Error("Server delete failed");
+              showToast("Song deleted locally & synced with disk.");
+            } catch (err) {
+              console.error("Local sync delete failed:", err);
+              showToast("Song deleted locally (disk sync failed).");
+            }
+          } else {
+            showToast("Song deleted locally.");
+          }
+
+          state.songs = state.songs.filter(s => s.id !== id);
+          state.filteredSongs = state.filteredSongs.filter(s => s.id !== id);
+
+          if (state.currentSongId === id) {
+            state.currentSongId = state.songs.length > 0 ? state.songs[0].id : null;
+            if (state.currentSongId) {
+              localStorage.setItem('lastViewedSongId', state.currentSongId);
+            } else {
+              localStorage.removeItem('lastViewedSongId');
+            }
+          }
+
+          renderSidebar();
+          renderSongList();
+          renderActiveSong();
+          closeSongModal();
+        } else {
+          showToast("Only ohad.manor@gmail.com can delete songs.");
+        }
+      }
+    }
+  });
+
+  // Export DB Backup Button
+  el.exportDbBtn.addEventListener('click', () => {
+    const jsonContent = JSON.stringify(state.songs, null, 2);
+    const filename = "songbook_backup.json";
+
+    if (typeof AndroidApp !== 'undefined' && AndroidApp.shareTextFile) {
+      AndroidApp.shareTextFile(filename, jsonContent);
+      showToast("Export triggered via system share sheet.");
+    } else {
+      const dataStr = "data:text/json;charset=utf-8," + encodeURIComponent(jsonContent);
+      const downloadAnchor = document.createElement('a');
+      downloadAnchor.setAttribute("href", dataStr);
+      downloadAnchor.setAttribute("download", filename);
+      document.body.appendChild(downloadAnchor);
+      downloadAnchor.click();
+      downloadAnchor.remove();
+      showToast("Backup downloaded.");
+    }
+  });
+
+  // Restore Backup Button triggers modal (State 1) and checks undo availability
+  if (el.restoreBackupBtn) {
+    el.restoreBackupBtn.addEventListener('click', async () => {
+      if (el.restoreFileInput) el.restoreFileInput.value = '';
+      
+      // Reset view to State 1
+      const selectView = document.getElementById('restore-select-view');
+      const changelogView = document.getElementById('restore-changelog-view');
+      if (selectView) selectView.style.display = 'flex';
+      if (changelogView) changelogView.style.display = 'none';
+      if (el.confirmRestoreBtn) el.confirmRestoreBtn.style.display = 'none';
+      
+      let undoAvailable = false;
+      try {
+        const response = await fetch('/api/check-undo-available');
+        if (response.ok) {
+          const data = await response.json();
+          undoAvailable = !!data.undoAvailable;
+        }
+      } catch (err) {
+        // Local IndexedDB check
+        if (db) {
+          try {
+            const transaction = db.transaction(['pre_restore'], 'readonly');
+            const store = transaction.objectStore('pre_restore');
+            const countReq = store.count();
+            await new Promise((res) => {
+              countReq.onsuccess = () => {
+                undoAvailable = countReq.result > 0;
+                res();
+              };
+              countReq.onerror = () => {
+                undoAvailable = false;
+                res();
+              };
+            });
+          } catch (e) {
+            undoAvailable = false;
+          }
+        }
+      }
+      
+      const undoSection = document.getElementById('restore-undo-section');
+      if (undoSection) undoSection.style.display = undoAvailable ? 'flex' : 'none';
+      
+      el.restoreConfirmModal.classList.add('active');
+    });
+  }
+
+  // Trigger file selection inside the modal
+  const selectFileBtn = document.getElementById('restore-select-file-btn');
+  if (selectFileBtn && el.restoreFileInput) {
+    selectFileBtn.addEventListener('click', () => {
+      el.restoreFileInput.click();
+    });
+  }
+
+  // Handle selected file for restore
+  if (el.restoreFileInput) {
+    el.restoreFileInput.addEventListener('change', (e) => {
+      const file = e.target.files[0];
+      if (!file) return;
+
+      const reader = new FileReader();
+      reader.onload = (event) => {
+        try {
+          const text = event.target.result;
+          let parsedSongs = null;
+
+          if (file.name.endsWith('.js')) {
+            // Extract window.defaultSongs = [...]
+            const match = text.match(/window\.defaultSongs\s*=\s*(\[[\s\S]*?\])\s*;?/);
+            if (match) {
+              parsedSongs = JSON.parse(match[1]);
+            } else {
+              // Fallback: search for first [ and last ]
+              const start = text.indexOf('[');
+              const end = text.lastIndexOf(']');
+              if (start !== -1 && end !== -1) {
+                parsedSongs = JSON.parse(text.substring(start, end + 1));
+              } else {
+                throw new Error("Could not find window.defaultSongs assignment in JS file.");
+              }
+            }
+          } else {
+            // JSON file
+            parsedSongs = JSON.parse(text);
+          }
+
+          if (!Array.isArray(parsedSongs)) {
+            throw new Error("Parsed content is not an array of songs.");
+          }
+          if (parsedSongs.length > 0 && (!parsedSongs[0].id || !parsedSongs[0].title)) {
+            throw new Error("Invalid song format. Missing 'id' or 'title' fields.");
+          }
+
+          // Calculate Change Log
+          const currentMap = new Map(state.songs.map(s => [s.id, s]));
+          const backupMap = new Map(parsedSongs.map(s => [s.id, s]));
+
+          const addedSongs = [];
+          const modifiedSongs = [];
+          const deletedSongs = [];
+
+          for (const bSong of parsedSongs) {
+            const cSong = currentMap.get(bSong.id);
+            if (!cSong) {
+              addedSongs.push(bSong);
+            } else {
+              const isDiff = cSong.title !== bSong.title ||
+                             cSong.artist !== bSong.artist ||
+                             cSong.key !== bSong.key ||
+                             cSong.isRTL !== bSong.isRTL ||
+                             cSong.rawText !== bSong.rawText;
+              if (isDiff) {
+                modifiedSongs.push({ current: cSong, backup: bSong });
+              }
+            }
+          }
+
+          for (const cSong of state.songs) {
+            if (!backupMap.has(cSong.id)) {
+              deletedSongs.push(cSong);
+            }
+          }
+
+          // Update summary counts
+          el.restoreFilename.textContent = file.name;
+          el.restoreAddedCount.textContent = addedSongs.length;
+          el.restoreModifiedCount.textContent = modifiedSongs.length;
+          el.restoreDeletedCount.textContent = deletedSongs.length;
+
+          // Render details list
+          let html = '';
+          if (addedSongs.length === 0 && modifiedSongs.length === 0 && deletedSongs.length === 0) {
+            html = `<div style="text-align: center; padding: 1.5rem; color: var(--text-secondary); font-size: 0.9rem;">
+                      No changes detected. The selected backup is identical to your current database.
+                    </div>`;
+          } else {
+            if (addedSongs.length > 0) {
+              html += `<div>
+                <h4 style="color: #22c55e; font-size: 0.85rem; text-transform: uppercase; margin-bottom: 0.4rem; font-weight: 700;">Songs to Add (${addedSongs.length})</h4>
+                <ul style="list-style: none; padding-left: 0.5rem; display: flex; flex-direction: column; gap: 0.25rem; font-size: 0.85rem; max-height: 120px; overflow-y: auto;">
+                  ${addedSongs.map(s => `
+                    <li style="color: var(--text-primary); margin-bottom: 0.15rem; display: flex; align-items: center; gap: 0.5rem;">
+                      <input type="checkbox" class="restore-add-checkbox" data-id="${s.id}" checked style="cursor: pointer; width: 14px; height: 14px;">
+                      <span class="restore-item-text"><strong>+ ${escapeHTML(s.title)}</strong> <span style="color: var(--text-secondary); font-size: 0.8rem;">by ${escapeHTML(s.artist || 'Unknown')}</span></span>
+                    </li>`).join('')}
+                </ul>
+              </div>`;
+            }
+            if (modifiedSongs.length > 0) {
+              html += `<div style="margin-top: 0.8rem;">
+                <h4 style="color: #eab308; font-size: 0.85rem; text-transform: uppercase; margin-bottom: 0.4rem; font-weight: 700;">Songs to Update (${modifiedSongs.length})</h4>
+                <ul style="list-style: none; padding-left: 0.5rem; display: flex; flex-direction: column; gap: 0.25rem; font-size: 0.85rem; max-height: 120px; overflow-y: auto;">
+                  ${modifiedSongs.map(m => `
+                    <li style="color: var(--text-primary); margin-bottom: 0.15rem; display: flex; align-items: center; gap: 0.5rem;">
+                      <input type="checkbox" class="restore-modify-checkbox" data-id="${m.backup.id}" checked style="cursor: pointer; width: 14px; height: 14px;">
+                      <span class="restore-item-text">
+                        <strong>~ ${escapeHTML(m.backup.title)}</strong> 
+                        <span style="color: var(--text-secondary); font-size: 0.8rem;">
+                          (Key: ${escapeHTML(m.current.key || 'None')} → ${escapeHTML(m.backup.key || 'None')})
+                        </span>
+                      </span>
+                    </li>
+                  `).join('')}
+                </ul>
+              </div>`;
+            }
+            if (deletedSongs.length > 0) {
+              html += `<div style="margin-top: 0.8rem;">
+                <h4 style="color: #ef4444; font-size: 0.85rem; text-transform: uppercase; margin-bottom: 0.4rem; font-weight: 700;">Songs to Delete (${deletedSongs.length})</h4>
+                <ul style="list-style: none; padding-left: 0.5rem; display: flex; flex-direction: column; gap: 0.25rem; font-size: 0.85rem; max-height: 120px; overflow-y: auto;">
+                  ${deletedSongs.map(s => `
+                    <li style="color: var(--text-primary); margin-bottom: 0.15rem; display: flex; align-items: center; gap: 0.5rem;">
+                      <input type="checkbox" class="restore-delete-checkbox" data-id="${s.id}" checked style="cursor: pointer; width: 14px; height: 14px;">
+                      <span class="restore-item-text" style="text-decoration: line-through;"><strong>- ${escapeHTML(s.title)}</strong> <span style="color: var(--text-secondary); font-size: 0.8rem;">by ${escapeHTML(s.artist || 'Unknown')}</span></span>
+                    </li>`).join('')}
+                </ul>
+              </div>`;
+            }
+          }
+          el.restoreChangelogDetails.innerHTML = html;
+
+          // Switch to State 2 (Changelog view)
+          const selectView = document.getElementById('restore-select-view');
+          const changelogView = document.getElementById('restore-changelog-view');
+          if (selectView) selectView.style.display = 'none';
+          if (changelogView) changelogView.style.display = 'flex';
+          if (el.confirmRestoreBtn) el.confirmRestoreBtn.style.display = 'block';
+
+          // Save pending state
+          state.restorePendingSongs = parsedSongs;
+        } catch (err) {
+          console.error("Error parsing backup file:", err);
+          showToast("Failed to parse file: " + err.message);
+          el.restoreFileInput.value = '';
+        }
+      };
+
+      reader.onerror = () => {
+        showToast("Error reading file.");
+        el.restoreFileInput.value = '';
+      };
+
+      reader.readAsText(file);
+    });
+  }
+
+  // Handle modal closing
+  const closeRestoreModal = () => {
+    if (el.restoreConfirmModal) {
+      el.restoreConfirmModal.classList.remove('active');
+    }
+    if (el.restoreFileInput) {
+      el.restoreFileInput.value = '';
+    }
+    state.restorePendingSongs = null;
+  };
+
+  if (el.closeRestoreModalBtn) {
+    el.closeRestoreModalBtn.addEventListener('click', closeRestoreModal);
+  }
+  if (el.cancelRestoreModalBtn) {
+    el.cancelRestoreModalBtn.addEventListener('click', closeRestoreModal);
+  }
+
+  // Handle Revert Last Restore click
+  const undoBtn = document.getElementById('restore-undo-btn');
+  if (undoBtn) {
+    undoBtn.addEventListener('click', async () => {
+      if (confirm("Are you sure you want to revert to the previous database? Your current edits will be replaced.")) {
+        closeRestoreModal();
+        showToast("Reverting last restore...");
+        
+        try {
+          const response = await fetch('/api/undo-restore', { method: 'POST' });
+          if (response.ok) {
+            showToast("Database reverted successfully! Reloading...");
+            setTimeout(() => {
+              window.location.reload();
+            }, 1500);
+            return;
+          }
+        } catch (err) {
+          console.log("Server undo unavailable. Attempting local memory undo.", err);
+        }
+        
+        // Local memory undo fallback
+        if (state.preRestoreSongs) {
+          state.songs = [...state.preRestoreSongs];
+          window.defaultSongs = [...state.preRestoreSongs];
+          state.filteredSongs = [...state.songs];
+          sortSongs();
+          if (state.songs.length > 0) {
+            state.currentSongId = state.songs[0].id;
+            localStorage.setItem('lastViewedSongId', state.currentSongId);
+          } else {
+            state.currentSongId = null;
+          }
+          renderSongList();
+          renderActiveSong();
+          showToast("Database reverted locally! Triggering download...");
+          triggerHTMLDownload(state.songs);
+        } else {
+          showToast("No pre-restore backup available in this session.");
+        }
+      }
+    });
+  }
+
+  // Handle checkbox change in restore changelog details (dynamic styling & count update)
+  if (el.restoreChangelogDetails) {
+    el.restoreChangelogDetails.addEventListener('change', (e) => {
+      if (e.target.classList.contains('restore-add-checkbox') ||
+          e.target.classList.contains('restore-modify-checkbox') ||
+          e.target.classList.contains('restore-delete-checkbox')) {
+        
+        // Recalculate checked counts
+        const addedCount = document.querySelectorAll('.restore-add-checkbox:checked').length;
+        const modifiedCount = document.querySelectorAll('.restore-modify-checkbox:checked').length;
+        const deletedCount = document.querySelectorAll('.restore-delete-checkbox:checked').length;
+
+        if (el.restoreAddedCount) el.restoreAddedCount.textContent = addedCount;
+        if (el.restoreModifiedCount) el.restoreModifiedCount.textContent = modifiedCount;
+        if (el.restoreDeletedCount) el.restoreDeletedCount.textContent = deletedCount;
+
+        // Visual feedback styling
+        const textSpan = e.target.closest('li').querySelector('.restore-item-text');
+        if (textSpan) {
+          if (e.target.classList.contains('restore-delete-checkbox')) {
+            textSpan.style.textDecoration = e.target.checked ? 'line-through' : 'none';
+          } else {
+            textSpan.style.opacity = e.target.checked ? '1' : '0.5';
+          }
+        }
+      }
+    });
+  }
+
+  // Handle Confirm Restore click
+  if (el.confirmRestoreBtn) {
+    el.confirmRestoreBtn.addEventListener('click', async () => {
+      if (!state.restorePendingSongs) {
+        showToast("No pending restore database found.");
+        return;
+      }
+
+      // Calculate final songs list to send to server based on checked boxes!
+      const currentMap = new Map(state.songs.map(s => [s.id, s]));
+      const backupMap = new Map(state.restorePendingSongs.map(s => [s.id, s]));
+      const songsToRestore = [];
+
+      for (const bSong of state.restorePendingSongs) {
+        const cSong = currentMap.get(bSong.id);
+        if (!cSong) {
+          // Added song
+          const cb = document.querySelector(`.restore-add-checkbox[data-id="${bSong.id}"]`);
+          if (!cb || cb.checked) {
+            songsToRestore.push(bSong);
+          }
+        } else {
+          // Modified or Unchanged
+          const isModified = cSong.title !== bSong.title ||
+                             cSong.artist !== bSong.artist ||
+                             cSong.key !== bSong.key ||
+                             cSong.isRTL !== bSong.isRTL ||
+                             cSong.rawText !== bSong.rawText;
+          if (isModified) {
+            const cb = document.querySelector(`.restore-modify-checkbox[data-id="${bSong.id}"]`);
+            if (!cb || cb.checked) {
+              songsToRestore.push(bSong);
+            } else {
+              songsToRestore.push(cSong);
+            }
+          } else {
+            songsToRestore.push(bSong);
+          }
+        }
+      }
+
+      for (const cSong of state.songs) {
+        if (!backupMap.has(cSong.id)) {
+          // Deleted song
+          const cb = document.querySelector(`.restore-delete-checkbox[data-id="${cSong.id}"]`);
+          // If deleted song checkbox is UNchecked, it means "do NOT delete (Keep)" -> include current version
+          if (cb && !cb.checked) {
+            songsToRestore.push(cSong);
+          }
+        }
+      }
+
+      if (songsToRestore.length === 0) {
+        showToast("Cannot restore an empty database. Please select at least one song.");
+        return;
+      }
+
+      // Save pre-restore state for memory undo
+      state.preRestoreSongs = [...state.songs];
+
+      let serverSynced = false;
+      try {
+        showToast("Restoring selected database changes...");
+        if (dbFirestore && state.currentUser && !state.currentUser.isAnonymous) {
+          for (let i = 0; i < songsToRestore.length; i += 400) {
+            const currentBatch = dbFirestore.batch();
+            const chunk = songsToRestore.slice(i, i + 400);
+            for (const s of chunk) {
+              const docRef = dbFirestore.collection('songs').doc(s.id);
+              s.ownerId = s.ownerId || state.currentUser.uid;
+              currentBatch.set(docRef, s);
+            }
+            await currentBatch.commit();
+          }
+          
+          serverSynced = true;
+          localStorage.removeItem('deletedSongIds');
+          showToast("Database restored to Cloud successfully! Reloading...");
+          setTimeout(() => {
+            window.location.reload();
+          }, 1500);
+        } else {
+          const response = await fetch('/api/restore-backup', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ songs: songsToRestore })
+          });
+
+          if (response.ok) {
+            serverSynced = true;
+            localStorage.removeItem('deletedSongIds');
+            showToast("Database restored successfully! Reloading...");
+            setTimeout(() => {
+              window.location.reload();
+            }, 1500);
+          } else {
+            const errText = await response.text();
+            console.error("Restore failed:", errText);
+            showToast("Failed to restore backup: " + errText);
+          }
+        }
+      } catch (err) {
+        console.error("Error during restore:", err);
+        showToast("Restore encountered an error: " + err.message);
+      }
+
+      if (!serverSynced) {
+        localStorage.removeItem('deletedSongIds');
+        state.songs = songsToRestore;
+        window.defaultSongs = [...songsToRestore];
+        state.filteredSongs = [...songsToRestore];
+        sortSongs();
+        if (state.songs.length > 0) {
+          state.currentSongId = state.songs[0].id;
+          localStorage.setItem('lastViewedSongId', state.currentSongId);
+        } else {
+          state.currentSongId = null;
+        }
+        renderSongList();
+        renderActiveSong();
+        closeRestoreModal();
+        showToast("Database restored! Download of updated HTML triggered.");
+        triggerHTMLDownload(songsToRestore);
+      }
+    });
+  }
+
+  // Chord Hover / Tap Tooltip events
+  document.addEventListener('mouseover', handleChordTooltipOpen);
+  document.addEventListener('mouseout', handleChordTooltipClose);
+
+  // Touch event for mobile chord interaction (toggle display on tap)
+  document.addEventListener('click', handleChordTooltipTap);
+
+  // Handle viewport resize (to close mobile nav)
+  window.addEventListener('resize', () => {
+    if (window.innerWidth > 768) {
+      el.sidebar.classList.remove('active');
+    }
+  });
+
+  // Word docx Import listener
+  if (el.formImportFile) {
+    el.formImportFile.addEventListener('change', async (e) => {
+      const file = e.target.files[0];
+      if (!file) return;
+
+      if (el.importStatus) el.importStatus.textContent = "Processing...";
+
+      try {
+        const result = await parseDocxFile(file);
+
+        // Auto-populate fields
+        el.formTitle.value = result.title;
+        el.formText.value = result.text;
+        el.formRtl.checked = result.isRTL;
+        updateFormTextDirection();
+
+        if (el.importStatus) el.importStatus.textContent = "Imported successfully!";
+        if (result.skippedImageCount > 0) {
+          showToast(`Word document converted. ${result.skippedImageCount} image(s) skipped — import notation as MusicXML instead.`);
+        } else {
+          showToast("Word document converted.");
+        }
+        
+        // Reset file input so same file can be loaded again if needed
+        e.target.value = '';
+        setTimeout(() => {
+          if (el.importStatus) el.importStatus.textContent = "";
+        }, 3000);
+      } catch (err) {
+        console.error(err);
+        if (el.importStatus) el.importStatus.textContent = "Import failed.";
+        showToast("Failed to parse Word file.");
+        
+        e.target.value = '';
+        setTimeout(() => {
+          if (el.importStatus) el.importStatus.textContent = "";
+        }, 3000);
+      }
+    });
+  }
+
+  // JSON Import listener
+  if (el.formImportJson) {
+    el.formImportJson.addEventListener('change', async (e) => {
+      const file = e.target.files[0];
+      if (!file) return;
+
+      const reader = new FileReader();
+      reader.onload = (evt) => {
+        try {
+          const songData = JSON.parse(evt.target.result);
+          el.formTitle.value = songData.title || "";
+          el.formArtist.value = songData.artist || "";
+          el.formKey.value = songData.key || "";
+          if (el.formRtl) el.formRtl.checked = !!songData.isRTL;
+          el.formText.value = songData.rawText || "";
+          if (songData.remarks && el.formRemarks) el.formRemarks.value = songData.remarks;
+          
+          updateFormTextDirection();
+          
+          if (el.importStatus) el.importStatus.textContent = "JSON Import successful!";
+          showToast("JSON song imported.");
+        } catch (err) {
+          console.error("Failed to parse JSON file:", err);
+          if (el.importStatus) el.importStatus.textContent = "Error parsing JSON.";
+          showToast("Failed to parse JSON file.");
+        }
+        
+        e.target.value = '';
+        setTimeout(() => {
+          if (el.importStatus) el.importStatus.textContent = "";
+        }, 3000);
+      };
+      
+      reader.onerror = () => {
+        console.error("Failed to read JSON file");
+        if (el.importStatus) el.importStatus.textContent = "Error reading JSON.";
+        showToast("Failed to read JSON file.");
+        e.target.value = '';
+      };
+      
+      reader.readAsText(file);
+    });
+  }
+
+  // Toolbar Setlist dropdown event listener
+  if (el.toolbarSetlistSelect) {
+    el.toolbarSetlistSelect.addEventListener('change', (e) => {
+      const setlistId = e.target.value;
+      if (setlistId) {
+        state.activeSetlistId = setlistId;
+        const setlist = state.setlists.find(s => s.id === setlistId);
+        if (setlist && setlist.songs.length > 0) {
+          state.activeSetlistSongIndex = 0;
+          const item = setlist.songs[0];
+          const song = state.songs.find(s => s.id === item.songId);
+          if (song) {
+            state.currentSongId = song.id;
+            localStorage.setItem('lastViewedSongId', song.id);
+            state.transposeOffset = item.transposeOffset || 0;
+            el.transposeVal.textContent = (state.transposeOffset > 0 ? '+' : '') + state.transposeOffset;
+          }
+        } else {
+          state.activeSetlistSongIndex = null;
+        }
+        state.activeTab = 'setlists';
+      } else {
+        state.activeSetlistId = null;
+        state.activeSetlistSongIndex = null;
+      }
+      renderSidebar();
+      renderActiveSong();
+
+      // Close settings bottom sheet if open
+      if (el.toolbarActions) {
+        el.toolbarActions.classList.remove('active');
+        el.bottomSheetBackdrop.classList.remove('active');
+      }
+    });
+  }
+
+  // Setlist feature event listeners
+  if (el.tabSongsBtn) {
+    el.tabSongsBtn.addEventListener('click', () => {
+      state.activeTab = 'songs';
+      state.activeSetlistSongIndex = null;
+      renderSidebar();
+      renderActiveSong();
+    });
+  }
+
+  if (el.tabSetlistsBtn) {
+    el.tabSetlistsBtn.addEventListener('click', () => {
+      state.activeTab = 'setlists';
+      renderSidebar();
+      renderActiveSong();
+    });
+  }
+
+  if (el.newSetlistBtn) {
+    el.newSetlistBtn.addEventListener('click', () => {
+      const modal = document.getElementById('new-setlist-modal');
+      const shareGroup = document.getElementById('new-setlist-share-group');
+      const nameInput = document.getElementById('new-setlist-name');
+      const shareCheckbox = document.getElementById('new-setlist-share-checkbox');
+
+      if (nameInput) nameInput.value = '';
+      if (state.currentUser && !state.currentUser.isAnonymous) {
+        if (shareGroup) shareGroup.style.display = 'flex';
+        if (shareCheckbox) shareCheckbox.checked = false;
+      } else {
+        if (shareGroup) shareGroup.style.display = 'none';
+        if (shareCheckbox) shareCheckbox.checked = false;
+      }
+      if (modal) {
+        modal.classList.add('active');
+        if (nameInput) nameInput.focus();
+      }
+    });
+  }
+
+  const closeNewSetlist = () => {
+    const modal = document.getElementById('new-setlist-modal');
+    if (modal) modal.classList.remove('active');
+  };
+  
+  const closeBtn = document.getElementById('close-new-setlist-modal-btn');
+  if (closeBtn) closeBtn.addEventListener('click', closeNewSetlist);
+  
+  const cancelBtn = document.getElementById('cancel-new-setlist-modal-btn');
+  if (cancelBtn) cancelBtn.addEventListener('click', closeNewSetlist);
+  
+  const createBtn = document.getElementById('create-new-setlist-btn');
+  if (createBtn) {
+    createBtn.addEventListener('click', async () => {
+      const nameInput = document.getElementById('new-setlist-name');
+      const shareCheckbox = document.getElementById('new-setlist-share-checkbox');
+      const name = nameInput ? nameInput.value.trim() : '';
+      if (!name) return;
+
+      const newSetlist = {
+        id: 'setlist_' + Date.now(),
+        name: name,
+        songs: [],
+        isShared: shareCheckbox ? shareCheckbox.checked : false
+      };
+
+      try {
+        if (state.currentUser && !state.currentUser.isAnonymous) {
+          await dbPutSetlist(db, newSetlist);
+          // Snapshot listener will populate state.setlists, preventing duplication
+        } else {
+          await dbPutSetlist(db, newSetlist);
+          state.setlists.push(newSetlist);
+        }
+        state.activeSetlistId = newSetlist.id;
+        state.activeSetlistSongIndex = null;
+        state.activeTab = 'setlists';
+
+        showToast("Setlist created.");
+        renderToolbarSetlistSelect();
+        renderSidebar();
+        closeNewSetlist();
+      } catch (e) {
+        console.error(e);
+        showToast("Failed to create setlist.");
+      }
+    });
+  }
+
+  // Jamming Modal Controls
+  if (el.dashboardJammingBtn) {
+    el.dashboardJammingBtn.addEventListener('click', () => {
+      const modal = document.getElementById('jamming-modal');
+      if (modal) modal.classList.add('active');
+    });
+  }
+
+  const closeJammingModal = () => {
+    const modal = document.getElementById('jamming-modal');
+    if (modal) modal.classList.remove('active');
+  };
+
+  const closeJammingBtn = document.getElementById('close-jamming-modal-btn');
+  if (closeJammingBtn) closeJammingBtn.addEventListener('click', closeJammingModal);
+  
+  const cancelJammingBtn = document.getElementById('cancel-jamming-modal-btn');
+  if (cancelJammingBtn) cancelJammingBtn.addEventListener('click', closeJammingModal);
+
+  const generateJammingBtn = document.getElementById('generate-jamming-btn');
+  if (generateJammingBtn) {
+    generateJammingBtn.addEventListener('click', async () => {
+      const langSelect = document.getElementById('jamming-language');
+      const countInput = document.getElementById('jamming-count');
+      const lang = langSelect ? langSelect.value : 'all';
+      let count = countInput ? parseInt(countInput.value, 10) : 20;
+      if (isNaN(count) || count < 1) count = 20;
+
+      let available = [];
+      if (state.songs && Array.isArray(state.songs)) {
+        available = state.songs.filter(s => {
+          if (lang === 'hebrew') return s.isRTL === true;
+          if (lang === 'english') return s.isRTL === false;
+          return true; // all
+        });
+      }
+
+      // Weighted random sampling without replacement (A-Res algorithm).
+      // Each song gets ONE key, assigned before the sort. Generating the keys
+      // inside the comparator instead made it non-transitive -- the same pair
+      // could compare both ways -- which is undefined behaviour for sort() and
+      // threw away the favourites weighting it was supposed to apply.
+      const selected = available
+        .map(song => {
+          const weight = (state.favorites && state.favorites.includes(song.id)) ? 4 : 1;
+          return { song, sortKey: Math.pow(Math.random(), 1 / weight) };
+        })
+        .sort((a, b) => b.sortKey - a.sortKey) // descending order of keys
+        .slice(0, count)
+        .map(entry => ({ songId: entry.song.id }));
+
+      const now = new Date();
+      const dateStr = now.toLocaleDateString();
+      const newSetlist = {
+        id: 'setlist_' + Date.now(),
+        name: `Jam Session - ${dateStr}`,
+        songs: selected,
+        isShared: false
+      };
+
+      try {
+        if (state.currentUser && !state.currentUser.isAnonymous) {
+          await dbPutSetlist(db, newSetlist);
+        } else {
+          await dbPutSetlist(db, newSetlist);
+          state.setlists.push(newSetlist);
+        }
+        state.activeSetlistId = newSetlist.id;
+        state.activeSetlistSongIndex = null;
+        state.activeTab = 'setlists';
+
+        showToast("Jamming Setlist created.");
+        renderToolbarSetlistSelect();
+        renderSidebar();
+        closeJammingModal();
+      } catch (e) {
+        console.error(e);
+        showToast("Failed to create setlist.");
+      }
+    });
+  }
+
+  if (el.setlistBackBtn) {
+    el.setlistBackBtn.addEventListener('click', () => {
+      state.activeSetlistId = null;
+      state.activeSetlistSongIndex = null;
+      renderSidebar();
+      renderActiveSong();
+    });
+  }
+
+  if (el.setlistNameInput) {
+    el.setlistNameInput.addEventListener('change', async (e) => {
+      const newName = e.target.value.trim();
+      if (!newName) return;
+
+      const setlist = state.setlists.find(s => s.id === state.activeSetlistId);
+      if (setlist) {
+        setlist.name = newName;
+        try {
+          await dbPutSetlist(db, setlist);
+          renderActiveSong(); // update gig header title
+          renderToolbarSetlistSelect();
+        } catch (err) {
+          console.error(err);
+        }
+      }
+    });
+  }
+
+  if (setlistShareCheckbox) {
+    setlistShareCheckbox.addEventListener('change', async (e) => {
+      const setlist = state.setlists.find(s => s.id === state.activeSetlistId);
+      if (setlist) {
+        setlist.isShared = e.target.checked;
+        try {
+          await dbPutSetlist(db, setlist);
+        } catch (err) {
+          console.error(err);
+        }
+      }
+    });
+  }
+
+  if (el.setlistDeleteBtn) {
+    el.setlistDeleteBtn.addEventListener('click', async () => {
+      const setlist = state.setlists.find(s => s.id === state.activeSetlistId);
+      if (!setlist) return;
+
+      if (confirm(`Are you sure you want to delete the setlist "${setlist.name}" permanently?`)) {
+        try {
+          await dbDeleteSetlist(db, setlist.id);
+          state.setlists = state.setlists.filter(s => s.id !== setlist.id);
+          state.activeSetlistId = null;
+          state.activeSetlistSongIndex = null;
+
+          showToast("Setlist deleted.");
+          renderToolbarSetlistSelect();
+          renderSidebar();
+          renderActiveSong();
+        } catch (e) {
+          console.error(e);
+          showToast("Failed to delete setlist.");
+        }
+      }
+    });
+  }
+
+  if (el.setlistAddSongSearch) {
+    el.setlistAddSongSearch.addEventListener('input', (e) => {
+      renderSetlistAddSongDropdown(e.target.value);
+    });
+
+    el.setlistAddSongSearch.addEventListener('focus', () => {
+      renderSetlistAddSongDropdown(el.setlistAddSongSearch.value);
+    });
+
+    el.setlistAddSongSearch.addEventListener('keydown', (e) => {
+      const dropdown = el.setlistAddSongDropdown;
+      if (!dropdown) return;
+      const items = dropdown.querySelectorAll('.search-dropdown-item');
+      if (items.length === 0) return;
+
+      if (e.key === 'ArrowDown') {
+        e.preventDefault();
+        state.setlistSearchIndex = (state.setlistSearchIndex + 1) % items.length;
+        updateSetlistDropdownHighlight(items);
+      } else if (e.key === 'ArrowUp') {
+        e.preventDefault();
+        state.setlistSearchIndex = (state.setlistSearchIndex - 1 + items.length) % items.length;
+        updateSetlistDropdownHighlight(items);
+      } else if (e.key === 'Enter') {
+        e.preventDefault();
+        if (state.setlistSearchIndex >= 0 && state.setlistSearchIndex < state.setlistSearchSongs.length) {
+          const selectedSong = state.setlistSearchSongs[state.setlistSearchIndex];
+          addSongToActiveSetlist(selectedSong.id);
+        } else if (state.setlistSearchSongs.length > 0) {
+          // Default to first result if none highlighted
+          addSongToActiveSetlist(state.setlistSearchSongs[0].id);
+        }
+      } else if (e.key === 'Escape') {
+        e.preventDefault();
+        dropdown.style.display = 'none';
+        el.setlistAddSongSearch.blur();
+      }
+    });
+  }
+
+  // Setlist Export (specific active setlist)
+  if (el.setlistExportBtn) {
+    el.setlistExportBtn.addEventListener('click', () => {
+      const setlist = state.setlists.find(s => s.id === state.activeSetlistId);
+      exportSetlistToFile(setlist);
+    });
+  }
+
+  // Setlist Import Trigger (inside active setlist editor or main list)
+  if (el.mainImportSetlistBtn) {
+    el.mainImportSetlistBtn.addEventListener('click', () => {
+      el.setlistsImportFile.click();
+    });
+  }
+
+  if (el.setlistImportBtn && el.setlistsImportFile) {
+    el.setlistImportBtn.addEventListener('click', () => {
+      el.setlistsImportFile.click();
+    });
+  }
+
+  // Metronome Event Listeners
+  if (el.metroToggleBtn) {
+    el.metroToggleBtn.addEventListener('click', () => {
+      if (state.metroMode === 'off') {
+        state.metroMode = 'visual';
+        el.metroToggleBtn.textContent = '👁️';
+        el.metroToggleBtn.title = "Metronome: Visual Only (Click to switch to Audible)";
+      } else if (state.metroMode === 'visual') {
+        state.metroMode = 'audio';
+        el.metroToggleBtn.textContent = '🔊';
+        el.metroToggleBtn.title = "Metronome: Audio + Visual (Click to turn Off)";
+      } else {
+        state.metroMode = 'off';
+        el.metroToggleBtn.textContent = '🔇';
+        el.metroToggleBtn.title = "Metronome: Off (Click to turn On)";
+      }
+      updateMetronomeTimer();
+    });
+  }
+
+  if (el.metroBpmDecBtn) {
+    el.metroBpmDecBtn.addEventListener('click', () => {
+      changeBpm(-1);
+    });
+  }
+
+  if (el.metroBpmIncBtn) {
+    el.metroBpmIncBtn.addEventListener('click', () => {
+      changeBpm(1);
+    });
+  }
+
+  if (el.metroBeatsSelect) {
+    el.metroBeatsSelect.addEventListener('change', (e) => {
+      state.metroBeats = parseInt(e.target.value) || 4;
+      if (state.metroIntervalId) {
+        updateMetronomeTimer();
+      }
+    });
+  }
+
+  if (el.setlistsImportFile) {
+    el.setlistsImportFile.addEventListener('change', async (e) => {
+      const file = e.target.files[0];
+      if (!file) return;
+
+      const reader = new FileReader();
+      reader.onload = async (evt) => {
+        try {
+          const imported = JSON.parse(evt.target.result);
+
+          // Verify that it represents a single setlist structure (name and songs array)
+          let setlistItem = null;
+          if (Array.isArray(imported)) {
+            if (imported.length > 0) {
+              setlistItem = imported[0];
+            }
+          } else if (imported && typeof imported === 'object') {
+            setlistItem = imported;
+          }
+
+          if (!setlistItem || !setlistItem.name || !Array.isArray(setlistItem.songs)) {
+            showToast("No valid setlist found in file.");
+            el.setlistsImportFile.value = '';
+            return;
+          }
+
+          // Check if we are actively viewing/editing a setlist in the sidebar
+          const isEditing = state.activeTab === 'setlists' && state.activeSetlistId && el.setlistEditor && el.setlistEditor.style.display === 'flex';
+          const activeSetlist = isEditing ? state.setlists.find(s => s.id === state.activeSetlistId) : null;
+
+          const importAsNewSetlist = async (item) => {
+            const newSetlist = JSON.parse(JSON.stringify(item));
+            newSetlist.id = 'setlist_' + Date.now() + '_' + Math.floor(Math.random() * 1000);
+            // An exported setlist carries its original ownerId. Keeping it made
+            // the import land in the cloud owned by someone else, so the importer
+            // could not rename, reorder or delete their own copy. Dropping it lets
+            // dbPutSetlist stamp the current user as the owner.
+            delete newSetlist.ownerId;
+
+            // Check for name collision
+            let baseName = newSetlist.name;
+            let nameCollision = state.setlists.some(s => s.name === baseName);
+            if (nameCollision) {
+              newSetlist.name = baseName + ' (Copy)';
+            }
+
+            state.setlists.push(newSetlist);
+            await dbPutSetlist(db, newSetlist);
+            state.activeSetlistId = newSetlist.id;
+            state.activeSetlistSongIndex = null;
+            state.activeTab = 'setlists';
+            showToast(`Imported "${newSetlist.name}" as new setlist.`);
+            renderToolbarSetlistSelect();
+            renderSidebar();
+            renderActiveSong();
+          };
+
+          if (activeSetlist) {
+            if (confirm(`Do you want to overwrite the current setlist "${activeSetlist.name}" with the imported songs? (Cancel to import as a new setlist)`)) {
+              // Overwrite current setlist
+              activeSetlist.name = setlistItem.name;
+              activeSetlist.songs = setlistItem.songs;
+              await dbPutSetlist(db, activeSetlist);
+              showToast(`Setlist "${activeSetlist.name}" overwritten.`);
+              state.activeTab = 'setlists';
+              renderToolbarSetlistSelect();
+              renderSetlistEditor();
+              renderSidebar();
+              renderActiveSong();
+            } else {
+              // Import as a new setlist
+              await importAsNewSetlist(setlistItem);
+            }
+          } else {
+            // Import directly as a new setlist without confirmation
+            await importAsNewSetlist(setlistItem);
+          }
+        } catch (err) {
+          console.error(err);
+          showToast("Failed to parse setlist file.");
+        }
+        el.setlistsImportFile.value = '';
+      };
+      reader.readAsText(file);
+    });
+  }
+
+  bindMusicXMLEditorEvents();
+}
+
+/**
+ * Client-side Word (.docx) layout and media parser.
+ * Reads the zip structure using JSZip, parses XML, and converts to formatted song lyrics/chords text.
+ */
+
+function renderSongList() {
+  el.songList.innerHTML = '';
+
+  if (state.filteredSongs.length === 0) {
+    el.songList.innerHTML = '<div style="padding: 1.5rem; text-align: center; color: var(--text-secondary); font-size: 0.85rem;">No songs found.</div>';
+    return;
+  }
+
+  state.filteredSongs.forEach(song => {
+    const item = document.createElement('div');
+    item.className = `song-item ${song.id === state.currentSongId ? 'active' : ''}`;
+
+    // Create label tag for Language/RTL
+    const langTag = song.isRTL ? '<span style="font-size: 0.7rem; background: var(--border-color); padding: 1px 4px; border-radius: 4px; color: var(--text-secondary);">עב</span>' : '';
+    const keyLabel = song.key ? `<span style="font-family: 'JetBrains Mono', monospace; font-weight: bold;">${song.key}</span>` : '';
+
+    const isLoggedIn = state.currentUser && !state.currentUser.isAnonymous;
+    const isFav = state.favorites && state.favorites.includes(song.id);
+    const favIcon = isFav ? 'star' : 'star_border';
+    const favColor = isFav ? '#ea580c' : 'var(--text-secondary)';
+    const favHtml = isLoggedIn ? `<span class="material-symbols-outlined favorite-btn" data-id="${song.id}" style="color: ${favColor}; font-size: 1.1rem; cursor: pointer; margin-right: 0.4rem; flex-shrink: 0;" title="Toggle Favorite">${favIcon}</span>` : '';
+
+    item.innerHTML = `
+      <div style="display: flex; align-items: center; margin-bottom: 2px;">
+        ${favHtml}
+        <span class="song-title" style="flex: 1; word-break: break-word;">${escapeHTML(song.title)}</span>
+      </div>
+      <div class="song-details" style="margin-left: 1.5rem;">
+        <span>${escapeHTML(song.artist)}</span>
+        <div style="display: flex; gap: 0.4rem; align-items: center;">
+          ${langTag}
+          ${keyLabel}
+        </div>
+      </div>
+    `;
+
+    const favBtn = item.querySelector('.favorite-btn');
+    if (favBtn) {
+      favBtn.addEventListener('click', async (e) => {
+        e.stopPropagation();
+        const id = favBtn.getAttribute('data-id');
+        let newFavs = [...state.favorites];
+        if (newFavs.includes(id)) {
+          newFavs = newFavs.filter(fid => fid !== id);
+        } else {
+          newFavs.push(id);
+        }
+        
+        state.favorites = newFavs;
+        sortSongs();
+        renderSongList();
+
+        if (state.currentUser && !state.currentUser.isAnonymous) {
+          try {
+            await dbFirestore.collection('users').doc(state.currentUser.uid).set({ favorites: newFavs }, { merge: true });
+          } catch (err) {
+            console.error("Failed to save favorites to cloud", err);
+          }
+        }
+      });
+    }
+
+    item.addEventListener('click', () => {
+      state.currentSongId = song.id;
+      localStorage.setItem('lastViewedSongId', song.id);
+
+      // Reset transpose on song change
+      state.transposeOffset = 0;
+      el.transposeVal.textContent = '0';
+
+      // Clear active setlist song context
+      state.activeSetlistSongIndex = null;
+
+      // Stop scroll on song change
+      if (state.isScrolling) {
+        toggleAutoScroll();
+      }
+
+      renderSongList();
+      renderActiveSong();
+
+      // Hide mobile sidebar
+      el.sidebar.classList.remove('active');
+
+      // Scroll song view back to top
+      el.songViewport.scrollTop = 0;
+    });
+
+    el.songList.appendChild(item);
+  });
+}
+
+// Format chord line HTML without escaping to preserve generated spans
+
+function triggerHTMLDownload(updatedSongs) {
+  // Try to find the inlined script tag for defaultSongs
+  const scripts = Array.from(document.querySelectorAll('script'));
+  const songsScript = scripts.find(s => s.textContent && s.textContent.includes('window.defaultSongs'));
+  
+  if (songsScript) {
+    // We are in standalone bundled HTML mode
+    // Clone document element to avoid changing live DOM view permanently
+    const clonedDoc = document.documentElement.cloneNode(true);
+    
+    // Find the songs script tag in the clone and update it
+    const clonedScripts = Array.from(clonedDoc.querySelectorAll('script'));
+    const clonedSongsScript = clonedScripts.find(s => s.textContent && s.textContent.includes('window.defaultSongs'));
+    if (clonedSongsScript) {
+      const newVersion = new Date().toISOString();
+      clonedSongsScript.textContent = `window.defaultSongsVersion = '${newVersion}';\nwindow.defaultSongs = ${JSON.stringify(updatedSongs, null, 2)};`;
+    }
+    
+    // Clean up any dynamic UI states in the clone so we don't download a dirty DOM
+    const activeModals = clonedDoc.querySelectorAll('.modal-overlay.active');
+    activeModals.forEach(m => m.classList.remove('active'));
+    
+    const activeSidebars = clonedDoc.querySelectorAll('.sidebar.active');
+    activeSidebars.forEach(s => s.classList.remove('active'));
+    
+    const songDisplay = clonedDoc.querySelector('#song-display-area');
+    if (songDisplay) songDisplay.innerHTML = '';
+    
+    // Grab the current filename from path or default to songbook.html
+    let filename = 'songbook.html';
+    const pathParts = window.location.pathname.split('/');
+    const lastPart = pathParts[pathParts.length - 1];
+    if (lastPart && lastPart.endsWith('.html')) {
+      filename = lastPart;
+    }
+    
+    const fullHtml = "<!DOCTYPE html>\n" + clonedDoc.outerHTML;
+    downloadTextFile(filename, fullHtml);
+    showToast(`Saved. Downloaded updated ${filename}`);
+  } else {
+    // We are running index.html directly with external songs-data.js script
+    const newVersion = new Date().toISOString();
+    const jsContent = `window.defaultSongsVersion = '${newVersion}';\nwindow.defaultSongs = ${JSON.stringify(updatedSongs, null, 2)};`;
+    downloadTextFile('songs-data.js', jsContent);
+    showToast("Saved. Downloaded updated songs-data.js");
+  }
+}
+
+window.addEventListener('DOMContentLoaded', init);

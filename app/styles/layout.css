@@ -1,0 +1,1418 @@
+/* Grid Layout for App */
+.app-container {
+  display: grid;
+  grid-template-columns: 280px 1fr;
+  width: 100%;
+  height: 100%;
+}
+
+@media (max-width: 768px) {
+  .app-container {
+    grid-template-columns: 1fr;
+  }
+}
+
+/* Sidebar Styling */
+.sidebar {
+  background-color: var(--bg-secondary);
+  border-right: 1px solid var(--border-color);
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  overflow: hidden;
+  transition: transform 0.3s ease, background-color 0.3s ease, border-color 0.3s ease;
+  z-index: 100;
+}
+
+@media (max-width: 768px) {
+  .sidebar {
+    position: fixed;
+    left: 0;
+    top: 0;
+    bottom: 0;
+    width: 280px;
+    transform: translateX(-100%);
+  }
+  .sidebar.active {
+    transform: translateX(0);
+    box-shadow: var(--shadow-lg);
+  }
+}
+
+.sidebar-header {
+  padding: 1.5rem;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  border-bottom: 1px solid var(--border-color);
+}
+
+.logo {
+  font-family: 'Outfit', sans-serif;
+  font-size: 1.4rem;
+  font-weight: 800;
+  background: linear-gradient(135deg, var(--chord-color), var(--accent-color));
+  -webkit-background-clip: text;
+  -webkit-text-fill-color: transparent;
+}
+
+.search-container {
+  padding: 1rem 1.5rem;
+}
+
+.search-wrapper {
+  position: relative;
+  display: flex;
+  align-items: center;
+}
+
+.search-input {
+  width: 100%;
+  padding: 0.6rem 0.8rem 0.6rem 2.2rem;
+  border-radius: 8px;
+  border: 1px solid var(--border-color);
+  background-color: var(--bg-primary);
+  color: var(--text-primary);
+  font-size: 0.9rem;
+  outline: none;
+  transition: border-color 0.2s;
+}
+
+.search-input:focus {
+  border-color: var(--accent-color);
+}
+
+.search-icon {
+  position: absolute;
+  left: 0.8rem;
+  width: 14px;
+  height: 14px;
+  fill: var(--text-secondary);
+}
+
+/* Song List in Sidebar */
+.song-list-container {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  padding: 0 1rem;
+}
+
+.song-item {
+  display: flex;
+  flex-direction: column;
+  padding: 0.8rem 1rem;
+  border-radius: 12px;
+  margin-bottom: 0.4rem;
+  cursor: pointer;
+  transition: all 0.2s cubic-bezier(0.4, 0, 0.2, 1);
+}
+.song-item:active {
+  transform: scale(0.97);
+}
+
+.song-item:hover {
+  background-color: var(--accent-light);
+}
+
+.song-item.active {
+  background-color: var(--accent-color);
+}
+
+.song-item.active .song-title {
+  color: #ffffff;
+}
+
+.song-item.active .song-details {
+  color: rgba(255, 255, 255, 0.7);
+}
+
+.song-title {
+  font-family: 'Outfit', sans-serif;
+  font-size: 0.95rem;
+  font-weight: 600;
+  color: var(--text-primary);
+  margin-bottom: 0.25rem;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.song-details {
+  display: flex;
+  justify-content: space-between;
+  font-size: 0.8rem;
+  color: var(--text-secondary);
+}
+
+.sidebar-footer {
+  padding: 1rem;
+  border-top: 1px solid var(--border-color);
+  display: flex;
+  gap: 0.5rem;
+}
+
+.btn {
+  flex: 1;
+  padding: 0.6rem 0.8rem;
+  border-radius: 12px;
+  border: 1px solid var(--border-color);
+  background-color: var(--bg-primary);
+  color: var(--text-primary);
+  font-size: 0.85rem;
+  font-weight: 600;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.4rem;
+  transition: all 0.2s cubic-bezier(0.4, 0, 0.2, 1);
+}
+.btn:active {
+  transform: scale(0.96);
+}
+
+.btn:hover {
+  background-color: var(--accent-light);
+  border-color: var(--accent-color);
+}
+
+.btn-primary {
+  background-color: var(--accent-color);
+  color: #ffffff;
+  border-color: var(--accent-color);
+}
+
+.btn-primary:hover {
+  opacity: 0.9;
+  background-color: var(--accent-color);
+}
+
+.btn-orange {
+  background-color: #ea580c;
+  color: #ffffff;
+  border-color: #ea580c;
+}
+
+.btn-orange:hover {
+  opacity: 0.9;
+  background-color: #ea580c;
+  border-color: #ea580c;
+}
+
+/* Main Display Panel */
+.main-panel {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  overflow: hidden;
+}
+
+/* Toolbar Area */
+.toolbar {
+  padding: 0.8rem 1.5rem;
+  background-color: var(--glass-bg);
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
+  border-bottom: 1px solid var(--border-color);
+  display: flex;
+  align-items: center;
+  justify-content: flex-start;
+  flex-wrap: nowrap;
+  overflow-x: auto;
+  gap: 0.8rem;
+  z-index: 50;
+  transition: background-color 0.3s ease, border-color 0.3s ease;
+  flex-shrink: 0;
+  scrollbar-width: none; /* Firefox */
+}
+.toolbar::-webkit-scrollbar {
+  display: none; /* Chrome/Safari */
+}
+
+.mobile-menu-btn {
+  display: none;
+}
+
+@media (max-width: 768px) {
+  .mobile-menu-btn {
+    display: inline-flex;
+  }
+}
+
+.control-group {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+  background-color: var(--bg-secondary);
+  padding: 0.3rem 0.5rem;
+  border-radius: 8px;
+  border: 1px solid var(--border-color);
+}
+
+.control-label {
+  font-size: 0.75rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  color: var(--text-secondary);
+  margin-right: 0.2rem;
+}
+
+.control-btn {
+  width: 28px;
+  height: 28px;
+  border-radius: 6px;
+  border: none;
+  background-color: var(--bg-primary);
+  color: var(--text-primary);
+  font-weight: bold;
+  font-size: 0.9rem;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  transition: background-color 0.1s;
+}
+
+.control-btn:hover {
+  background-color: var(--accent-light);
+}
+
+.control-value {
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 0.9rem;
+  font-weight: bold;
+  min-width: 24px;
+  text-align: center;
+}
+
+.select-theme {
+  padding: 0.3rem 0.5rem;
+  border-radius: 6px;
+  border: none;
+  background-color: var(--bg-primary);
+  color: var(--text-primary);
+  font-size: 0.85rem;
+  font-weight: 600;
+  outline: none;
+  cursor: pointer;
+}
+
+/* Song Reader Viewport */
+.song-viewport {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  padding: 2rem 3rem;
+  scroll-behavior: auto;
+}
+
+@media (max-width: 480px) {
+  .song-viewport {
+    padding: 1.5rem 1rem;
+  }
+}
+
+.song-container {
+  max-width: 800px;
+  margin: 0 auto;
+}
+
+/* RTL Specific Styles for Hebrew */
+.song-container.rtl {
+  direction: rtl;
+  text-align: right;
+}
+
+.song-container.rtl .song-header h1 {
+  font-family: 'Inter', 'Rubik', 'Arimo', sans-serif;
+}
+
+.song-header {
+  margin-bottom: 2rem;
+  border-bottom: 2px dashed var(--border-color);
+  padding-bottom: 1rem;
+}
+
+.song-header h1 {
+  font-family: 'Outfit', sans-serif;
+  font-size: 2.2rem;
+  font-weight: 800;
+  color: var(--text-primary);
+  margin-bottom: 0.4rem;
+}
+
+.song-header .artist {
+  font-size: 1.1rem;
+  color: var(--text-secondary);
+}
+
+/* Song Body Paragraphs */
+.song-section-header {
+  font-family: 'Outfit', sans-serif;
+  font-size: 1em;
+  font-weight: 700;
+  color: var(--accent-color);
+  margin-top: 1.5rem;
+  margin-bottom: 0.8rem;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+}
+
+.song-container.rtl .song-section-header {
+  font-family: 'Inter', 'Rubik', 'Arimo', sans-serif; /* Cleaner Hebrew sans-serif */
+}
+
+.song-paragraph {
+  margin-bottom: 1.8rem;
+}
+
+/* Rendered MusicXML score (OpenSheetMusicDisplay).
+   OSMD draws the staff in black, so the container keeps a light ground of its own
+   rather than inheriting the page background - otherwise the score disappears
+   under the dark and oled themes. */
+.song-musicxml-container {
+  position: relative; /* anchors the export button */
+  background: #ffffff;
+  border: 1px solid var(--border-color);
+  border-radius: 8px;
+  padding: 0.35rem 0.4rem;
+  margin: 1rem 0 1.2rem;
+  overflow-x: auto;
+  min-height: 0; /* let a short score be short; OSMD sizes the svg itself */
+  direction: ltr; /* notation is always left-to-right, even in RTL songs */
+}
+
+.song-musicxml-container svg {
+  display: block;
+  max-width: 100%;
+  height: auto;
+}
+
+/* Per-score export button (song view). Room is made above the notation so it
+   never sits on the first staff. Fixed light colours: the container keeps a
+   white ground under every theme. */
+.song-musicxml-container.has-export {
+  padding-top: 2.4rem;
+}
+
+.musicxml-export-btn {
+  position: absolute;
+  top: 0.4rem;
+  right: 0.4rem;
+  z-index: 2;
+  width: 32px;
+  height: 32px;
+  padding: 0;
+  border-radius: 8px;
+  border: 1px solid #c3c6d7;
+  background-color: #ffffff;
+  color: #434655;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  opacity: 0.8;
+  transition: all 0.2s;
+}
+
+.musicxml-export-btn:hover,
+.musicxml-export-btn:focus-visible {
+  opacity: 1;
+  color: #004ac6;
+  border-color: #004ac6;
+}
+
+.musicxml-export-btn .material-symbols-outlined {
+  font-size: 20px;
+}
+
+.chord-lyric-line {
+  display: flex;
+  flex-wrap: wrap;
+  line-height: 2.2; /* Expands height to make room for chords */
+  margin-bottom: 0.4rem;
+}
+
+.chord-lyric-pair {
+  display: flex;
+  flex-direction: column;
+  margin-bottom: 0.8rem;
+  overflow-wrap: break-word;
+}
+
+.chord-lyric-pair .chord-only-line,
+.chord-lyric-pair .lyric-only-line {
+  margin-bottom: 0;
+  line-height: 1.4;
+  /* Every script here must resolve to a webfont, never to an OS font: Inter
+     covers Latin, Rubik covers the Hebrew that Inter lacks, Arimo backstops
+     Latin offline. Leaving any of it to the platform default is what desyncs
+     this line from the lyric line below it, since the whitespace-based
+     alignment only holds while both lines measure their characters with the
+     very same fonts. */
+  font-family: var(--song-font);
+  /* Declared on BOTH lines on purpose. .lyric-only-line carries font-size:
+     1.05em of its own, so leaving the chord line at the inherited 1em stretched
+     the lyrics 5% wider than the chord row that is supposed to index into them,
+     and every chord crept along its line -- in the editor, where one textarea
+     sets one size for both, that drift does not exist. Keep these equal. */
+  font-size: 1.05em;
+  white-space: pre-wrap;
+  unicode-bidi: plaintext;
+}
+
+.chord-lyric-pair .chord {
+  font-family: var(--song-font);
+  font-size: 1em;
+  padding: 0;
+  background-color: transparent;
+}
+
+.chord-only-line {
+  display: block;
+  white-space: pre;
+  font-family: 'JetBrains Mono', monospace;
+  line-height: 1.8;
+  margin-bottom: 0.4rem;
+  text-align: left;
+  unicode-bidi: plaintext;
+}
+
+.chord-only-line .chord {
+  position: relative;
+  top: 0;
+  left: auto !important;
+  right: auto !important;
+  display: inline-block;
+  background-color: transparent;
+  padding: 0;
+  font-size: 1em;
+}
+
+.song-container.rtl .chord-only-line {
+  text-align: right;
+}
+
+.lyric-only-line {
+  font-family: var(--song-font);
+  font-size: 1.05em;
+  color: var(--text-primary);
+  margin-bottom: 0.4rem;
+  line-height: 1.6;
+}
+
+/* Chord Segment Styling */
+.chord-segment {
+  display: inline-flex;
+  flex-direction: column;
+  position: relative;
+  margin-right: 0; /* Space is handled by text spaces */
+  vertical-align: bottom;
+}
+
+.song-container.rtl .chord-segment {
+  margin-right: 0;
+  margin-left: 0;
+}
+
+.chord {
+  position: absolute;
+  top: -1.05em;
+  left: 0;
+  font-family: 'JetBrains Mono', monospace;
+  font-weight: 600;
+  color: var(--chord-color);
+  font-size: 0.85em;
+  line-height: 1.2;
+  white-space: nowrap;
+  cursor: pointer;
+  user-select: none;
+  background-color: var(--bg-primary); /* Masks lyrics behind chords if they overlap slightly */
+  padding: 0 2px;
+  border-radius: 3px;
+  transition: color 0.1s, transform 0.1s;
+}
+
+strong .chord, .chord strong {
+  font-weight: 900;
+  text-decoration: underline;
+}
+
+.chord:hover {
+  color: var(--accent-color);
+  transform: scale(1.08);
+}
+
+.song-container.rtl .chord-lyric-line {
+  direction: rtl;
+}
+
+.song-container.rtl .chord-segment {
+  direction: rtl;
+}
+
+.song-container.rtl .chord {
+  left: auto;
+  direction: ltr; /* Chords are always LTR (English letters) */
+}
+
+.lyric-text {
+  font-family: var(--song-font);
+  font-size: 1.05em;
+  color: var(--text-primary);
+  white-space: pre;
+}
+
+/* Chord Popup Modal */
+.chord-tooltip {
+  position: fixed;
+  background-color: var(--bg-secondary);
+  border: 1px solid var(--border-color);
+  border-radius: 12px;
+  box-shadow: var(--shadow-lg);
+  padding: 0.8rem;
+  display: none;
+  z-index: 1000;
+  pointer-events: none;
+  transform: translate(-50%, -105%);
+}
+
+.chord-tooltip.active {
+  display: block;
+}
+
+/* Chord Diagram SVG variables overrides */
+.chord-svg {
+  --text-color: var(--text-primary);
+  --border-color: var(--border-color);
+  --accent-color: var(--chord-color);
+  --muted-color: var(--text-secondary);
+}
+
+/* Wake Lock UI notification */
+.wakelock-active-indicator {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background-color: #22c55e;
+  box-shadow: 0 0 8px #22c55e;
+  display: inline-block;
+}
+
+/* Metronome LED Flash Indicator */
+.metro-led {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background-color: var(--text-secondary);
+  display: inline-block;
+  transition: background-color 0.05s ease, box-shadow 0.05s ease;
+}
+
+/* Auto-scroll active indicator */
+.autoscroll-btn.active {
+  background-color: var(--accent-color);
+  color: white;
+}
+
+/* Modal and Uploader overlays */
+.modal-overlay {
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  background-color: rgba(0, 0, 0, 0.5);
+  display: none;
+  align-items: center;
+  justify-content: center;
+  z-index: 500;
+  backdrop-filter: blur(4px);
+}
+
+.modal-overlay.active {
+  display: flex;
+}
+
+.modal-content {
+  background-color: var(--bg-secondary);
+  border: 1px solid var(--border-color);
+  border-radius: 16px;
+  box-shadow: var(--shadow-lg);
+  width: 90%;
+  max-width: 500px;
+  padding: 1.5rem;
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+}
+
+.modal-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.modal-header h2 {
+  font-family: 'Outfit', sans-serif;
+  font-size: 1.25rem;
+  font-weight: 700;
+}
+
+.modal-body {
+  display: flex;
+  flex-direction: column;
+  gap: 0.8rem;
+}
+
+.form-group {
+  display: flex;
+  flex-direction: column;
+  gap: 0.3rem;
+}
+
+.form-group label {
+  font-size: 0.8rem;
+  font-weight: bold;
+  color: var(--text-secondary);
+}
+
+.form-control {
+  padding: 0.6rem 0.8rem;
+  border-radius: 8px;
+  border: 1px solid var(--border-color);
+  background-color: var(--bg-primary);
+  color: var(--text-primary);
+  font-size: 0.9rem;
+  outline: none;
+}
+
+.form-control:focus {
+  border-color: var(--accent-color);
+}
+
+.textarea-control {
+  min-height: 150px;
+  resize: vertical;
+}
+
+.modal-footer {
+  display: flex;
+  justify-content: flex-end;
+  gap: 0.5rem;
+  margin-top: 0.5rem;
+}
+
+/* Add/Edit Song Modal specific layout improvements */
+#song-modal .modal-content {
+  max-width: 950px;
+  width: 95%;
+  max-height: 95vh;
+}
+
+#song-modal .modal-body {
+  max-height: calc(95vh - 140px);
+  overflow-y: auto;
+}
+
+#song-modal .textarea-control {
+  min-height: 450px;
+  /* Must stay var(--song-font): what you space out here is what gets rendered. */
+  font-family: var(--song-font);
+  font-size: 0.95rem;
+  line-height: 1.6;
+  letter-spacing: 0;
+}
+
+#song-modal .textarea-control.rtl {
+  direction: rtl;
+  text-align: right;
+  unicode-bidi: plaintext;
+}
+
+/* Highlight text formatting in song sheet */
+.song-highlight {
+  background-color: #fef08a; /* Soft bright yellow in light theme */
+  color: #1e293b; /* Dark text for contrast */
+  padding: 0 4px;
+  border-radius: 4px;
+  font-weight: 500;
+}
+
+/* For dark / OLED / sepia themes, we override highlight colors */
+[data-theme="dark"] .song-highlight,
+[data-theme="oled"] .song-highlight {
+  background-color: #ca8a04; /* Soft gold/amber in dark mode */
+  color: #ffffff;
+}
+
+[data-theme="sepia"] .song-highlight {
+  background-color: #d97706; /* Warm deep orange/gold in sepia */
+  color: #ffffff;
+}
+
+/* Empty State */
+.empty-state {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  height: 100%;
+  color: var(--text-secondary);
+  text-align: center;
+  padding: 2rem;
+}
+
+.empty-state h2 {
+  font-family: 'Outfit', sans-serif;
+  color: var(--text-primary);
+  margin-bottom: 0.5rem;
+}
+
+/* Toast Message */
+.toast {
+  position: fixed;
+  bottom: 2rem;
+  left: 50%;
+  transform: translateX(-50%) translateY(100px);
+  background-color: var(--text-primary);
+  color: var(--bg-primary);
+  padding: 0.8rem 1.5rem;
+  border-radius: 30px;
+  font-size: 0.9rem;
+  font-weight: 600;
+  box-shadow: var(--shadow-lg);
+  z-index: 2000;
+  transition: transform 0.3s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+}
+
+.toast.active {
+  transform: translateX(-50%) translateY(0);
+}
+
+/* Floating Search Dropdown for Toolbar */
+.search-dropdown {
+  position: absolute;
+  top: 100%;
+  left: 0;
+  right: 0;
+  background-color: var(--bg-secondary);
+  border: 1px solid var(--border-color);
+  border-radius: 8px;
+  box-shadow: var(--shadow-lg);
+  max-height: 280px;
+  overflow-y: auto;
+  z-index: 1000;
+  margin-top: 0.3rem;
+  display: none;
+  animation: dropdownFadeIn 0.18s cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+@keyframes dropdownFadeIn {
+  from {
+    opacity: 0;
+    transform: translateY(-8px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.search-dropdown-item {
+  padding: 0.6rem 0.8rem;
+  cursor: pointer;
+  border-bottom: 1px solid var(--border-color);
+  display: flex;
+  flex-direction: column;
+  gap: 0.1rem;
+  text-align: left; /* Always align left for standard search text layout */
+}
+
+.search-dropdown-item:last-child {
+  border-bottom: none;
+}
+
+.search-dropdown-item:hover,
+.search-dropdown-item.highlighted {
+  background-color: var(--accent-light);
+}
+
+.search-dropdown-item .title {
+  font-size: 0.85rem;
+  font-weight: 600;
+  color: var(--text-primary);
+}
+
+.search-dropdown-item .artist {
+  font-size: 0.75rem;
+  color: var(--text-secondary);
+}
+
+/* Sidebar Tabs */
+.sidebar-tabs {
+  display: flex;
+  border-bottom: 1px solid var(--border-color);
+  background-color: var(--bg-secondary);
+}
+
+.tab-btn {
+  flex: 1;
+  padding: 0.8rem;
+  border: none;
+  background: transparent;
+  color: var(--text-secondary);
+  font-weight: 700;
+  cursor: pointer;
+  border-bottom: 3px solid transparent;
+  font-size: 0.85rem;
+  transition: all 0.2s ease;
+}
+
+.tab-btn:hover {
+  color: var(--text-primary);
+  background-color: var(--accent-light);
+}
+
+.tab-btn.active {
+  color: var(--text-primary);
+  border-bottom: 3px solid var(--accent-color);
+}
+
+/* Setlist Editor Styles */
+.setlist-song-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0.6rem 0.8rem;
+  background-color: var(--bg-primary);
+  border: 1px solid var(--border-color);
+  border-radius: 8px;
+  transition: background-color 0.2s, border-color 0.2s, box-shadow 0.2s;
+  gap: 0.5rem;
+}
+
+.setlist-song-row.dragging {
+  border-color: var(--accent-color);
+  background-color: var(--bg-primary);
+  box-shadow: 0 10px 24px rgba(0, 0, 0, 0.22);
+  position: relative;
+  z-index: 20;
+  will-change: transform;
+}
+
+.setlist-songs-dragging {
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+.setlist-drag-handle {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 20px;
+  height: 28px;
+  flex-shrink: 0;
+  color: var(--text-secondary);
+  cursor: grab;
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+  border-radius: 4px;
+  transition: color 0.15s ease, background-color 0.15s ease;
+}
+
+.setlist-drag-handle:hover {
+  color: var(--text-primary);
+  background-color: var(--bg-secondary);
+}
+
+.setlist-song-row.dragging .setlist-drag-handle,
+.setlist-drag-handle:active {
+  cursor: grabbing;
+  color: var(--accent-color);
+}
+
+.setlist-song-row:hover {
+  border-color: var(--accent-color);
+  background-color: var(--accent-light);
+}
+
+.setlist-song-info {
+  flex: 1;
+  cursor: pointer;
+  min-width: 0; /* allows text truncation */
+}
+
+.setlist-song-title {
+  font-family: 'Outfit', sans-serif;
+  font-size: 0.85rem;
+  font-weight: 600;
+  color: var(--text-primary);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.setlist-song-artist {
+  font-size: 0.75rem;
+  color: var(--text-secondary);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.setlist-song-controls {
+  display: flex;
+  align-items: center;
+  gap: 0.25rem;
+  flex-shrink: 0;
+}
+
+.setlist-song-key-badge {
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 0.7rem;
+  font-weight: 700;
+  padding: 2px 6px;
+  background-color: var(--bg-secondary);
+  border: 1px solid var(--border-color);
+  border-radius: 4px;
+  color: var(--text-primary);
+  min-width: 32px;
+  text-align: center;
+}
+
+.setlist-row-btn {
+  width: 22px;
+  height: 22px;
+  border-radius: 4px;
+  border: 1px solid var(--border-color);
+  background-color: var(--bg-primary);
+  color: var(--text-primary);
+  font-size: 0.65rem;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  transition: all 0.15s ease;
+}
+
+.setlist-row-btn:hover:not(:disabled) {
+  background-color: var(--accent-light);
+  border-color: var(--accent-color);
+}
+
+.setlist-row-btn:disabled {
+  opacity: 0.3;
+  cursor: not-allowed;
+}
+
+.export-setlist-btn:hover {
+  color: var(--accent-color) !important;
+  background-color: var(--accent-light) !important;
+}
+
+#gig-nav-container {
+  width: 100%;
+  padding: 10px 15px;
+  box-sizing: border-box;
+}
+
+/* Floating Setlist Gig Navigation Bar */
+.setlist-gig-nav {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0.6rem 1rem;
+  background-color: var(--bg-secondary);
+  border: 1px solid var(--border-color);
+  border-radius: 12px;
+  max-width: 800px;
+  margin: 0 auto;
+  box-shadow: var(--shadow);
+  gap: 0.6rem;
+  direction: ltr;
+  flex-wrap: wrap;
+}
+
+/* Inline fullscreen controls embedded in gig nav bar */
+.gig-nav-inline-controls {
+  display: flex;
+  align-items: center;
+  gap: 0.2rem;
+  padding: 0 0.3rem;
+  border-left: 1px solid var(--border-color);
+  margin-left: 0.2rem;
+}
+
+.gig-nav-btn {
+  flex: none !important;
+  font-size: 0.8rem !important;
+  padding: 6px 12px !important;
+}
+
+.gig-nav-info {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.1rem;
+  text-align: center;
+}
+
+.gig-setlist-name {
+  font-family: 'Outfit', sans-serif;
+  font-weight: 700;
+  font-size: 0.9rem;
+  color: var(--accent-color);
+}
+
+.gig-song-counter {
+  font-size: 0.75rem;
+  color: var(--text-secondary);
+  font-weight: 500;
+}
+
+/* Fullscreen / Maximize Mode Layout */
+.app-container.fullscreen {
+  grid-template-columns: 1fr;
+}
+
+.app-container.fullscreen .sidebar {
+  display: none !important;
+}
+
+.app-container.fullscreen .toolbar {
+  display: none !important;
+}
+
+/* Floating Restore Button styling */
+.restore-btn {
+  position: fixed;
+  top: 1rem;
+  right: 1.5rem;
+  z-index: 1000;
+  width: 40px;
+  height: 40px;
+  border-radius: 50%;
+  background-color: var(--glass-bg);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  border: 1px solid var(--glass-border);
+  box-shadow: var(--shadow-lg);
+  color: var(--text-primary);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  transition: transform 0.2s cubic-bezier(0.175, 0.885, 0.32, 1.275), background-color 0.2s, border-color 0.2s;
+  padding: 0;
+}
+
+.restore-btn:hover {
+  transform: scale(1.1) translateY(-2px);
+  background-color: var(--accent-light);
+  border-color: var(--accent-color);
+  color: var(--accent-color);
+}
+
+.restore-btn svg {
+  display: block;
+}
+
+/* Editor Toolbar Uniform Buttons */
+.editor-toolbar .btn {
+  padding: 6px;
+  flex: none;
+  width: 32px;
+  height: 32px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 6px;
+}
+
+/* Green Highlight text formatting in song sheet */
+.song-highlight-green {
+  background-color: #bbf7d0; /* Soft bright green in light theme */
+  color: #1e293b; /* Dark text for contrast */
+  padding: 0 4px;
+  border-radius: 4px;
+  font-weight: 500;
+}
+
+/* For dark / OLED / sepia themes, we override green highlight colors */
+[data-theme="dark"] .song-highlight-green,
+[data-theme="oled"] .song-highlight-green {
+  background-color: #15803d; /* Soft dark/forest green in dark mode */
+  color: #ffffff;
+}
+
+[data-theme="sepia"] .song-highlight-green {
+  background-color: #166534; /* Soft dark forest green in sepia */
+  color: #ffffff;
+}
+
+/* Floating Fullscreen Controls (Minimized View) */
+.fullscreen-controls {
+  position: fixed;
+  top: 15px;
+  right: 15px;
+  background-color: var(--glass-bg);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  border: 1px solid var(--glass-border);
+  border-radius: 8px;
+  padding: 6px 12px;
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+  box-shadow: var(--shadow-lg);
+  z-index: 1000;
+  transition: opacity 0.2s ease;
+  opacity: 0.85;
+}
+
+.fullscreen-controls:hover {
+  opacity: 1;
+}
+
+/* Toggle Switch */
+.toggle-switch {
+  position: relative;
+  display: inline-block;
+  width: 36px;
+  height: 20px;
+}
+.toggle-switch input {
+  opacity: 0;
+  width: 0;
+  height: 0;
+}
+.toggle-slider {
+  position: absolute;
+  cursor: pointer;
+  top: 0; left: 0; right: 0; bottom: 0;
+  background-color: var(--border-color);
+  transition: .2s;
+  border-radius: 20px;
+}
+.toggle-slider:before {
+  position: absolute;
+  content: "";
+  height: 14px;
+  width: 14px;
+  left: 3px;
+  bottom: 3px;
+  background-color: white;
+  transition: .2s;
+  border-radius: 50%;
+  box-shadow: 0 1px 3px rgba(0,0,0,0.3);
+}
+input:checked + .toggle-slider {
+  background-color: var(--accent-color);
+}
+input:checked + .toggle-slider:before {
+  transform: translateX(16px);
+}
+
+/* Toolbar Groups */
+.toolbar-section {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+  flex-wrap: nowrap;
+  flex-shrink: 0;
+}
+
+.toolbar-divider {
+  width: 1px;
+  height: 24px;
+  background-color: var(--border-color);
+  margin: 0 0.5rem;
+  flex-shrink: 0;
+}
+
+/* Mobile settings bottom sheet styles */
+.toolbar-actions {
+  display: contents;
+}
+
+.toolbar-actions-header {
+  display: none;
+}
+
+#mobile-settings-btn {
+  display: none;
+}
+
+.bottom-sheet-backdrop {
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  background-color: rgba(0, 0, 0, 0.4);
+  z-index: 400;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.25s cubic-bezier(0.16, 1, 0.3, 1);
+  backdrop-filter: blur(2px);
+  -webkit-backdrop-filter: blur(2px);
+}
+
+.bottom-sheet-backdrop.active {
+  opacity: 1;
+  pointer-events: auto;
+}
+
+@media (max-width: 768px) {
+  #mobile-settings-btn {
+    display: inline-flex;
+  }
+
+  .toolbar {
+    overflow-x: hidden;
+    justify-content: space-between;
+    width: 100%;
+    padding: 0.6rem 0.8rem;
+    gap: 0.4rem;
+  }
+
+  .toolbar .toolbar-section {
+    gap: 0.4rem;
+    width: 100%;
+    justify-content: space-between;
+  }
+
+  .toolbar .btn {
+    flex: none !important;
+    width: 36px;
+    height: 36px;
+    padding: 0 !important;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+  }
+
+  .toolbar #scroll-toggle-btn {
+    width: auto !important;
+    padding: 0 12px !important;
+  }
+
+  .toolbar .toolbar-section .control-label {
+    display: none; /* Hide 'Key' label to save horizontal space */
+  }
+
+  #scroll-speed-slider {
+    display: none !important; /* Hide slider from top toolbar to prevent overflow */
+  }
+
+  .toolbar-actions {
+    display: flex !important;
+    flex-direction: column;
+    position: fixed;
+    bottom: 0;
+    left: 0;
+    right: 0;
+    background-color: var(--bg-secondary);
+    border-top: 1px solid var(--border-color);
+    border-radius: 16px 16px 0 0;
+    padding: 1.5rem;
+    padding-bottom: calc(3rem + env(safe-area-inset-bottom, 0px));
+    gap: 1rem;
+    z-index: 500;
+    box-shadow: 0 -10px 25px -5px rgba(0, 0, 0, 0.15), 0 -8px 10px -6px rgba(0, 0, 0, 0.1);
+    transform: translateY(100%);
+    transition: transform 0.3s cubic-bezier(0.16, 1, 0.3, 1);
+    max-height: 85vh;
+    overflow-y: auto;
+  }
+
+  .toolbar-actions.active {
+    transform: translateY(0);
+  }
+
+  .toolbar-actions-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    width: 100%;
+    border-bottom: 1px solid var(--border-color);
+    padding-bottom: 0.8rem;
+    margin-bottom: 0.2rem;
+  }
+
+  .toolbar-actions-header h3 {
+    font-family: 'Outfit', sans-serif;
+    font-size: 1.1rem;
+    font-weight: 700;
+    color: var(--text-primary);
+  }
+
+  .toolbar-actions-header #close-settings-btn {
+    flex: none;
+    width: 32px;
+    height: 32px;
+    padding: 0;
+    border-radius: 50%;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+  }
+
+  .toolbar-actions .toolbar-divider {
+    width: 100%;
+    height: 1px;
+    margin: 0.2rem 0;
+    background-color: var(--border-color);
+  }
+
+  .toolbar-actions .toolbar-section {
+    flex-wrap: wrap;
+    gap: 0.8rem;
+    width: 100%;
+  }
+
+  .toolbar-actions .toolbar-section[style*="margin-left: auto"] {
+    margin-left: 0 !important;
+  }
+
+  .toolbar-actions .control-group {
+    flex-grow: 1;
+    justify-content: space-between;
+  }
+
+  .toolbar-actions .control-group .control-label {
+    display: inline-block; /* Ensure labels remain visible inside bottom sheet settings */
+  }
+  
+  .toolbar-actions .control-group.auth-container {
+    order: -1;
+    width: 100%;
+    margin-bottom: 0.5rem;
+    justify-content: flex-start;
+  }
+
+  .toolbar-actions .search-wrapper {
+    width: 100% !important;
+  }
+
+  .sidebar-header {
+    padding: 1rem !important;
+  }
+
+  .sidebar-header #hide-sidebar-btn {
+    flex: none !important;
+    width: 32px;
+    height: 32px;
+    padding: 0 !important;
+    border-radius: 50%;
+    display: inline-flex !important;
+    align-items: center;
+    justify-content: center;
+    font-size: 1.25rem;
+    line-height: 1;
+  }
+}
+
