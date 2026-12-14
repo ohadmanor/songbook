@@ -28,8 +28,8 @@ android {
         applicationId = "com.mymusic.songbook"
         minSdk = 23
         targetSdk = 36
-        versionCode = 19
-        versionName = "1.7.2"
+        versionCode = 20
+        versionName = "1.8.1"
     }
 
     // Signing credentials come from android/local.properties (git-ignored) or the

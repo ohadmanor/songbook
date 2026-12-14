@@ -292,6 +292,7 @@ function openSongModal(song = null) {
   el.formArtist.value = '';
   el.formKey.value = '';
   el.formRtl.checked = false;
+  if (el.formYoutubeUrl) el.formYoutubeUrl.value = '';
   el.formText.value = '';
   if (el.formRemarks) el.formRemarks.value = '';
 
@@ -330,6 +331,7 @@ function openSongModal(song = null) {
     el.formArtist.value = (!song.artist || song.artist === 'Unknown Artist') ? '' : song.artist;
     el.formKey.value = song.key || '';
     el.formRtl.checked = song.isRTL;
+    if (el.formYoutubeUrl) el.formYoutubeUrl.value = song.youtubeUrl || '';
 
     let rawText = song.rawText || '';
     rawText = rawText.replace(/\[IMAGE:\s*([^\]]+)\]/gi, '');
@@ -370,9 +372,28 @@ function openSongModal(song = null) {
 
   updateEditorMediaPreviews();
   updateFormTextDirection();
+  updateYoutubeUrlValidationUI();
 
   showView('song-editor-view');
   el.formTitle.focus();
+}
+
+function updateYoutubeUrlValidationUI() {
+  if (!el.formYoutubeUrl || !el.youtubeUrlStatus) return;
+  const val = el.formYoutubeUrl.value.trim();
+  if (!val) {
+    el.youtubeUrlStatus.textContent = '';
+    el.youtubeUrlStatus.className = 'editor-youtube-status';
+    return;
+  }
+  const parsed = typeof parseYouTubeUrl === 'function' ? parseYouTubeUrl(val) : null;
+  if (parsed) {
+    el.youtubeUrlStatus.textContent = `Valid (${parsed.videoId})`;
+    el.youtubeUrlStatus.className = 'editor-youtube-status valid';
+  } else {
+    el.youtubeUrlStatus.textContent = 'Invalid YouTube URL';
+    el.youtubeUrlStatus.className = 'editor-youtube-status invalid';
+  }
 }
 
 function closeSongModal() {

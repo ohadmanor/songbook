@@ -6,7 +6,7 @@
   height: 100%;
 }
 
-@media (max-width: 768px) {
+@media (max-width: 1024px) {
   .app-container {
     grid-template-columns: 1fr;
   }
@@ -24,33 +24,41 @@
   z-index: 100;
 }
 
-@media (max-width: 768px) {
+@media (max-width: 1024px) {
   .sidebar {
     position: fixed;
     left: 0;
     top: 0;
     bottom: 0;
-    width: 280px;
+    width: min(85vw, 320px);
+    padding-top: env(safe-area-inset-top, 0px);
     transform: translateX(-100%);
   }
   .sidebar.active {
     transform: translateX(0);
-    box-shadow: var(--shadow-lg);
+    box-shadow: var(--shadow-lg), 0 0 0 100vmax rgba(0, 0, 0, 0.35);
+  }
+  .sidebar-footer {
+    padding: 0.75rem 1rem calc(0.75rem + env(safe-area-inset-bottom, 0px));
   }
 }
 
 .sidebar-header {
-  padding: 1.5rem;
+  padding: 1.1rem 1.25rem;
   display: flex;
   align-items: center;
   justify-content: space-between;
+  gap: 0.5rem;
   border-bottom: 1px solid var(--border-color);
 }
 
 .logo {
   font-family: 'Outfit', sans-serif;
-  font-size: 1.4rem;
+  font-size: 1.3rem;
   font-weight: 800;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
   background: linear-gradient(135deg, var(--chord-color), var(--accent-color));
   -webkit-background-clip: text;
   -webkit-text-fill-color: transparent;
@@ -205,6 +213,7 @@
   display: flex;
   flex-direction: column;
   height: 100%;
+  min-width: 0;
   overflow: hidden;
 }
 
@@ -234,7 +243,7 @@
   display: none;
 }
 
-@media (max-width: 768px) {
+@media (max-width: 1024px) {
   .mobile-menu-btn {
     display: inline-flex;
   }
@@ -305,12 +314,6 @@
   overflow-y: auto;
   padding: 2rem 3rem;
   scroll-behavior: auto;
-}
-
-@media (max-width: 480px) {
-  .song-viewport {
-    padding: 1.5rem 1rem;
-  }
 }
 
 .song-container {
@@ -809,6 +812,12 @@ strong .chord, .chord strong {
   animation: dropdownFadeIn 0.18s cubic-bezier(0.16, 1, 0.3, 1);
 }
 
+#toolbar-search-dropdown {
+  position: fixed;
+  right: auto;
+  margin-top: 0;
+}
+
 @keyframes dropdownFadeIn {
   from {
     opacity: 0;
@@ -1089,7 +1098,7 @@ strong .chord, .chord strong {
 /* Floating Restore Button styling */
 .restore-btn {
   position: fixed;
-  top: 1rem;
+  top: calc(1rem + env(safe-area-inset-top, 0px));
   right: 1.5rem;
   z-index: 1000;
   width: 40px;
@@ -1266,7 +1275,7 @@ input:checked + .toggle-slider:before {
   pointer-events: auto;
 }
 
-@media (max-width: 768px) {
+@media (max-width: 1024px) {
   #mobile-settings-btn {
     display: inline-flex;
   }
@@ -1275,12 +1284,12 @@ input:checked + .toggle-slider:before {
     overflow-x: hidden;
     justify-content: space-between;
     width: 100%;
-    padding: 0.6rem 0.8rem;
-    gap: 0.4rem;
+    padding: calc(0.5rem + env(safe-area-inset-top, 0px)) 0.75rem 0.5rem;
+    gap: 0.35rem;
   }
 
   .toolbar .toolbar-section {
-    gap: 0.4rem;
+    gap: 0.35rem;
     width: 100%;
     justify-content: space-between;
   }
@@ -1295,9 +1304,16 @@ input:checked + .toggle-slider:before {
     justify-content: center;
   }
 
+  .toolbar .control-group {
+    height: 36px;
+    padding: 0 0.35rem;
+  }
+
   .toolbar #scroll-toggle-btn {
     width: auto !important;
+    height: 36px;
     padding: 0 12px !important;
+    font-size: 0.85rem;
   }
 
   .toolbar .toolbar-section .control-label {
@@ -1399,7 +1415,19 @@ input:checked + .toggle-slider:before {
   }
 
   .sidebar-header {
-    padding: 1rem !important;
+    padding: 0.85rem 1rem !important;
+    gap: 0.5rem;
+  }
+
+  .sidebar-header .logo {
+    font-size: 1.2rem;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .search-container {
+    padding: 0.75rem 1rem;
   }
 
   .sidebar-header #hide-sidebar-btn {
@@ -1415,4 +1443,214 @@ input:checked + .toggle-slider:before {
     line-height: 1;
   }
 }
+
+/* ==========================================
+   YOUTUBE PLAY-ALONG DOCK (PERSISTENT)
+   ========================================== */
+.youtube-header-btn,
+.youtube-header-add-btn {
+  flex: none;
+  font-size: 0.8rem;
+  padding: 4px 10px;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+}
+
+.youtube-header-btn.active {
+  border-color: #ef4444;
+  color: #ef4444;
+  background-color: rgba(239, 68, 68, 0.1);
+}
+
+.youtube-header-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background-color: #ef4444;
+  display: inline-block;
+  flex-shrink: 0;
+}
+
+.youtube-dock {
+  position: fixed;
+  bottom: calc(16px + env(safe-area-inset-bottom, 0px));
+  right: 20px;
+  z-index: 950;
+  display: flex;
+  flex-direction: column;
+  background-color: var(--glass-bg);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  border: 1px solid var(--border-color);
+  border-radius: 10px;
+  box-shadow: var(--shadow-lg);
+  overflow: hidden;
+  transition: width 0.18s ease, opacity 0.2s ease;
+}
+
+.youtube-dock.mode-mini {
+  width: 340px;
+  max-width: calc(100vw - 32px);
+}
+
+.youtube-dock.mode-pip {
+  width: 264px;
+}
+
+.app-container.fullscreen .youtube-dock {
+  opacity: 0.88;
+}
+
+.app-container.fullscreen .youtube-dock:hover {
+  opacity: 1;
+}
+
+.youtube-dock-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.4rem;
+  padding: 5px 8px;
+  min-height: 42px;
+}
+
+.youtube-dock-left {
+  display: flex;
+  align-items: center;
+  gap: 0.45rem;
+  min-width: 0;
+  flex: 1;
+}
+
+.youtube-dock-right {
+  display: flex;
+  align-items: center;
+  gap: 0.25rem;
+  flex-shrink: 0;
+}
+
+.youtube-iframe-wrap {
+  width: 56px;
+  height: 32px;
+  border-radius: 4px;
+  overflow: hidden;
+  background: #0f172a;
+  flex-shrink: 0;
+  border: 1px solid var(--border-color);
+}
+
+.youtube-iframe-wrap iframe {
+  width: 100%;
+  height: 100%;
+  border: 0;
+  display: block;
+}
+
+.youtube-dock.mode-pip .youtube-dock-bar {
+  flex-wrap: wrap;
+}
+
+.youtube-dock.mode-pip .youtube-dock-left {
+  flex-wrap: wrap;
+}
+
+.youtube-dock.mode-pip .youtube-iframe-wrap {
+  width: 100%;
+  height: auto;
+  aspect-ratio: 16 / 9;
+  margin-bottom: 4px;
+  order: -1;
+}
+
+.youtube-play-btn {
+  flex: none !important;
+  width: auto !important;
+  padding: 3px 9px;
+  font-size: 0.75rem;
+  font-weight: 700;
+  background-color: #ef4444;
+  border-color: #ef4444;
+  color: #ffffff;
+}
+
+.youtube-play-btn:hover {
+  background-color: #dc2626;
+  border-color: #dc2626;
+  color: #ffffff;
+}
+
+.youtube-time {
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 0.72rem;
+  color: var(--text-secondary);
+  flex-shrink: 0;
+}
+
+.youtube-dock-title {
+  font-size: 0.75rem;
+  font-weight: 600;
+  color: var(--text-primary);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  min-width: 0;
+}
+
+.youtube-dock.mode-pip .youtube-dock-title {
+  display: none;
+}
+
+.youtube-speed-btn,
+.youtube-expand-btn,
+.youtube-close-btn {
+  flex: none !important;
+  width: auto !important;
+  padding: 3px 6px;
+  font-size: 0.72rem;
+  line-height: 1;
+  min-width: 24px;
+  height: 24px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.youtube-close-btn {
+  border: none;
+  background: transparent;
+  font-size: 1.05rem;
+}
+
+.youtube-dock-status {
+  padding: 4px 10px;
+  font-size: 0.72rem;
+  color: #ef4444;
+  border-top: 1px solid var(--border-color);
+  background-color: var(--bg-secondary);
+}
+
+.youtube-dock-footer {
+  display: none;
+  align-items: center;
+  justify-content: space-between;
+  padding: 5px 10px;
+  font-size: 0.72rem;
+  color: var(--text-secondary);
+  border-top: 1px solid var(--border-color);
+  background-color: var(--bg-secondary);
+}
+
+.youtube-dock.mode-pip .youtube-dock-footer {
+  display: flex;
+}
+
+.youtube-sync-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  cursor: pointer;
+  user-select: none;
+}
+
 

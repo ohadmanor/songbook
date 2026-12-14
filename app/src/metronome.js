@@ -5,23 +5,38 @@
 
 let metroAudioCtx = null;
 
-function playTick(isDownbeat = false) {
+function ensureMetroAudioContext() {
   if (!metroAudioCtx) {
-    metroAudioCtx = new (window.AudioContext || window.webkitAudioContext)();
+    const AudioCtx = window.AudioContext || window.webkitAudioContext;
+    if (!AudioCtx) return null;
+    metroAudioCtx = new AudioCtx();
   }
   if (metroAudioCtx.state === 'suspended') {
-    metroAudioCtx.resume();
+    metroAudioCtx.resume().catch(() => {});
+  }
+  return metroAudioCtx;
+}
+
+async function playTick(isDownbeat = false) {
+  const ctx = ensureMetroAudioContext();
+  if (!ctx) return;
+  if (ctx.state === 'suspended') {
+    try {
+      await ctx.resume();
+    } catch (e) {
+      return;
+    }
   }
 
-  const time = metroAudioCtx.currentTime;
+  const time = ctx.currentTime;
 
   if (isDownbeat) {
     // Foot Drum (Kick Drum) on the downbeat/new bar
-    const osc = metroAudioCtx.createOscillator();
-    const gain = metroAudioCtx.createGain();
+    const osc = ctx.createOscillator();
+    const gain = ctx.createGain();
 
     osc.connect(gain);
-    gain.connect(metroAudioCtx.destination);
+    gain.connect(ctx.destination);
 
     osc.type = 'triangle';
     osc.frequency.setValueAtTime(150, time);
@@ -34,27 +49,27 @@ function playTick(isDownbeat = false) {
     osc.stop(time + 0.18);
   } else {
     // Closed Hi-Hat on other beats
-    const bufferSize = metroAudioCtx.sampleRate * 0.05;
-    const buffer = metroAudioCtx.createBuffer(1, bufferSize, metroAudioCtx.sampleRate);
+    const bufferSize = Math.max(1, Math.floor(ctx.sampleRate * 0.05));
+    const buffer = ctx.createBuffer(1, bufferSize, ctx.sampleRate);
     const data = buffer.getChannelData(0);
     for (let i = 0; i < bufferSize; i++) {
       data[i] = Math.random() * 2 - 1;
     }
 
-    const noise = metroAudioCtx.createBufferSource();
+    const noise = ctx.createBufferSource();
     noise.buffer = buffer;
 
-    const filter = metroAudioCtx.createBiquadFilter();
+    const filter = ctx.createBiquadFilter();
     filter.type = 'highpass';
     filter.frequency.setValueAtTime(7000, time);
 
-    const gain = metroAudioCtx.createGain();
+    const gain = ctx.createGain();
     gain.gain.setValueAtTime(0.2, time);
     gain.gain.exponentialRampToValueAtTime(0.001, time + 0.04);
 
     noise.connect(filter);
     filter.connect(gain);
-    gain.connect(metroAudioCtx.destination);
+    gain.connect(ctx.destination);
 
     noise.start(time);
     noise.stop(time + 0.04);

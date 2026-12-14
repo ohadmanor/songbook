@@ -319,3 +319,150 @@
 .dashboard-footer-links a:hover {
   color: var(--accent-color);
 }
+
+/* Mobile & Tablet Responsive Refinements */
+@media (max-width: 768px) {
+  #gig-nav-container {
+    padding: 6px 10px;
+  }
+
+  .setlist-gig-nav {
+    flex-wrap: nowrap;
+    padding: 0.45rem 0.6rem;
+    gap: 0.4rem;
+    border-radius: 10px;
+  }
+
+  .gig-nav-info {
+    flex: 1;
+    min-width: 0;
+    align-items: center;
+  }
+
+  .gig-setlist-name {
+    font-size: 0.82rem;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    max-width: 100%;
+  }
+
+  .gig-song-counter {
+    font-size: 0.7rem;
+  }
+
+  .gig-nav-btn {
+    padding: 6px 10px !important;
+    font-size: 0.78rem !important;
+    white-space: nowrap;
+    flex-shrink: 0 !important;
+  }
+
+  .app-container.fullscreen #gig-nav-container {
+    padding-top: calc(6px + env(safe-area-inset-top, 0px));
+  }
+
+  .app-container.fullscreen .song-viewport {
+    padding-top: calc(0.9rem + env(safe-area-inset-top, 0px));
+  }
+
+  .app-container.fullscreen .setlist-gig-nav {
+    flex-wrap: wrap;
+  }
+
+  .app-container.fullscreen .gig-nav-inline-controls {
+    order: 4;
+    width: 100%;
+    justify-content: center;
+    border-left: none;
+    border-top: 1px solid var(--border-color);
+    padding-top: 0.35rem;
+    margin-left: 0;
+  }
+
+  .setlists-dashboard-view {
+    padding: 1rem;
+  }
+
+  .dashboard-title-area h2 {
+    font-size: 1.35rem;
+  }
+
+  .stats-row {
+    grid-template-columns: 1fr;
+    gap: 0.75rem;
+    margin-bottom: 1.5rem;
+  }
+
+  .bento-grid {
+    grid-template-columns: 1fr;
+    gap: 1rem;
+  }
+
+  .song-viewport {
+    padding: 0.9rem 0.75rem calc(1.5rem + env(safe-area-inset-bottom, 0px));
+  }
+
+  .song-container {
+    font-size: 0.88em;
+  }
+
+  .song-header {
+    margin-bottom: 0.85rem;
+    padding-bottom: 0.6rem;
+  }
+
+  .song-header h1 {
+    font-size: 1.15rem;
+    font-weight: 600;
+    line-height: 1.25;
+    letter-spacing: -0.01em;
+    margin-bottom: 0.2rem;
+  }
+
+  .song-header .artist {
+    font-size: 0.85rem;
+  }
+
+  .song-section-header {
+    margin-top: 1.1rem;
+    margin-bottom: 0.5rem;
+    font-size: 0.92em;
+  }
+
+  .song-paragraph {
+    margin-bottom: 1.25rem;
+  }
+
+  .chord-lyric-pair {
+    margin-bottom: 0.65rem;
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
+
+  .chord-lyric-pair::-webkit-scrollbar {
+    display: none;
+  }
+
+  .chord-lyric-pair .chord-only-line,
+  .chord-lyric-pair .lyric-only-line {
+    white-space: pre;
+  }
+
+  .youtube-dock,
+  .youtube-dock.mode-mini,
+  .youtube-dock.mode-pip {
+    position: static;
+    width: 100%;
+    border-radius: 0;
+    border-left: none;
+    border-right: none;
+    border-top: none;
+    box-shadow: none;
+    flex-shrink: 0;
+  }
+
+  .youtube-dock.mode-pip .youtube-iframe-wrap {
+    max-height: 190px;
+  }
+}

@@ -204,6 +204,9 @@ function renderActiveSong() {
   el.songDisplayArea.innerHTML = '';
 
   if (!state.currentSongId) {
+    if (typeof onActiveSongChangedForYouTube === 'function') {
+      onActiveSongChangedForYouTube(null);
+    }
     el.songDisplayArea.innerHTML = `
       <div class="empty-state">
         <h2>No Song Selected</h2>
@@ -231,6 +234,7 @@ function renderActiveSong() {
         key: setlistSongItem.key !== undefined ? setlistSongItem.key : song.key,
         isRTL: setlistSongItem.isRTL !== undefined ? setlistSongItem.isRTL : song.isRTL,
         rawText: setlistSongItem.rawText !== undefined ? setlistSongItem.rawText : song.rawText,
+        youtubeUrl: setlistSongItem.youtubeUrl !== undefined ? setlistSongItem.youtubeUrl : song.youtubeUrl,
         remarks: setlistSongItem.remarks || ''
       };
     }
@@ -331,16 +335,29 @@ function renderActiveSong() {
     }
   }
 
+  const hasYouTube = typeof parseYouTubeUrl === 'function' && !!parseYouTubeUrl(song.youtubeUrl);
+  const canEditSong = (state.currentUser && !state.currentUser.isAnonymous);
+
   const headerHtml = `
     <div class="song-header">
-      <div style="display: flex; justify-content: space-between; align-items: flex-start; flex-wrap: wrap; gap: 1rem;">
-        <div>
+      <div class="song-header-top" style="display: flex; justify-content: space-between; align-items: flex-start; flex-wrap: wrap; gap: 0.6rem 1rem;">
+        <div class="song-header-titles" style="min-width: 0; flex: 1 1 220px;">
           <h1 id="song-title-heading">${escapeHTML(song.title)}</h1>
           <div class="artist">${escapeHTML(song.artist)}</div>
         </div>
-        <div style="display: flex; gap: 0.5rem; margin-top: 0.5rem;">
+        <div class="song-header-actions" style="display: flex; gap: 0.5rem; align-items: center; flex-wrap: wrap;">
           ${song.key ? `<button class="btn" style="flex: none; font-size: 0.8rem; padding: 4px 10px; font-weight: bold; background: var(--bg-secondary);">Orig: ${song.key}</button>` : ''}
-          ${(state.currentUser && !state.currentUser.isAnonymous) ? `
+          ${hasYouTube ? `
+          <button class="btn youtube-header-btn ${state.youtubeDockOpen ? 'active' : ''}" id="song-youtube-toggle-btn" title="Play Along with YouTube">
+            <span class="youtube-header-dot"></span>
+            <span>Play Along</span>
+          </button>
+          ` : (canEditSong ? `
+          <button class="btn youtube-header-add-btn" id="song-add-youtube-btn" title="Add YouTube Play-Along Link">
+            + YouTube
+          </button>
+          ` : '')}
+          ${canEditSong ? `
           <button class="btn" id="edit-active-btn" style="flex: none; font-size: 0.8rem; padding: 4px 10px;">Edit</button>
           ` : ''}
         </div>
@@ -371,5 +388,30 @@ function renderActiveSong() {
     editBtn.addEventListener('click', () => {
       openSongModal(song);
     });
+  }
+
+  const ytToggleBtn = document.getElementById('song-youtube-toggle-btn');
+  if (ytToggleBtn && typeof openYouTubeDock === 'function') {
+    ytToggleBtn.addEventListener('click', () => {
+      if (state.youtubeDockOpen) {
+        closeYouTubeDock();
+      } else {
+        openYouTubeDock(song, true);
+      }
+    });
+  }
+
+  const ytAddBtn = document.getElementById('song-add-youtube-btn');
+  if (ytAddBtn) {
+    ytAddBtn.addEventListener('click', () => {
+      openSongModal(song);
+      if (el.formYoutubeUrl) {
+        setTimeout(() => el.formYoutubeUrl.focus(), 50);
+      }
+    });
+  }
+
+  if (typeof onActiveSongChangedForYouTube === 'function') {
+    onActiveSongChangedForYouTube(song);
   }
 }

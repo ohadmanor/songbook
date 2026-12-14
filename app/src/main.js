@@ -190,6 +190,12 @@ function bindEvents(db) {
             el.toolbarSearchDropdown.appendChild(dropdownItem);
           });
         }
+        const rect = el.toolbarSearchInput.getBoundingClientRect();
+        const dropWidth = Math.max(rect.width, 240);
+        const leftPos = Math.max(8, Math.min(rect.left, window.innerWidth - dropWidth - 8));
+        el.toolbarSearchDropdown.style.top = `${rect.bottom + 4}px`;
+        el.toolbarSearchDropdown.style.left = `${leftPos}px`;
+        el.toolbarSearchDropdown.style.width = `${dropWidth}px`;
         el.toolbarSearchDropdown.style.display = 'block';
       }
     }
@@ -271,12 +277,16 @@ function bindEvents(db) {
     if (state.transposeOffset > -11) {
       state.transposeOffset--;
       updateTransposeUI();
+      renderActiveSong();
+      if (typeof saveSetlistTransposeOffset === 'function') saveSetlistTransposeOffset();
     }
   });
   el.transposeIncBtn.addEventListener('click', () => {
     if (state.transposeOffset < 11) {
       state.transposeOffset++;
       updateTransposeUI();
+      renderActiveSong();
+      if (typeof saveSetlistTransposeOffset === 'function') saveSetlistTransposeOffset();
     }
   });
   if (el.enharmonicToggleBtn) {
@@ -440,6 +450,14 @@ function bindEvents(db) {
       updateFormTextDirection();
     });
   }
+  if (el.formYoutubeUrl) {
+    el.formYoutubeUrl.addEventListener('input', () => {
+      updateYoutubeUrlValidationUI();
+    });
+  }
+  if (typeof initYouTubeDockListeners === 'function') {
+    initYouTubeDockListeners();
+  }
 
   // Editor formatting toolbar selection wrapping helper
   const wrapTextSelection = (tag) => {
@@ -559,10 +577,17 @@ function bindEvents(db) {
     const artist = el.formArtist.value.trim() || 'Unknown Artist';
     const key = el.formKey.value.trim();
     const isRTL = el.formRtl.checked;
+    const youtubeUrl = el.formYoutubeUrl ? el.formYoutubeUrl.value.trim() : '';
     const rawText = getRawTextFromEditor();
 
     if (!title || !rawText.trim()) {
       showToast("Title and lyrics content are required.");
+      return;
+    }
+
+    if (youtubeUrl && typeof parseYouTubeUrl === 'function' && !parseYouTubeUrl(youtubeUrl)) {
+      showToast("Please enter a valid YouTube URL or leave it empty.");
+      if (el.formYoutubeUrl) el.formYoutubeUrl.focus();
       return;
     }
 
@@ -578,6 +603,7 @@ function bindEvents(db) {
         item.artist = artist;
         item.key = key;
         item.isRTL = isRTL;
+        item.youtubeUrl = youtubeUrl;
         item.rawText = rawText;
         item.remarks = remarks;
 
@@ -603,7 +629,7 @@ function bindEvents(db) {
     // survive the save. `bpm` is the one that bites: the metronome writes it
     // onto the song, and rebuilding the object from the six form fields dropped
     // it every time the song was edited.
-    const song = { ...(originalSong || {}), id, title, artist, key, isRTL, rawText };
+    const song = { ...(originalSong || {}), id, title, artist, key, isRTL, youtubeUrl, rawText };
     if (filename) song.filename = filename;
 
     if (state.currentUser && !state.currentUser.isAnonymous && typeof dbFirestore !== 'undefined' && dbFirestore) {
@@ -1715,6 +1741,7 @@ function bindEvents(db) {
         state.metroMode = 'audio';
         el.metroToggleBtn.textContent = '🔊';
         el.metroToggleBtn.title = "Metronome: Audio + Visual (Click to turn Off)";
+        if (typeof ensureMetroAudioContext === 'function') ensureMetroAudioContext();
       } else {
         state.metroMode = 'off';
         el.metroToggleBtn.textContent = '🔇';

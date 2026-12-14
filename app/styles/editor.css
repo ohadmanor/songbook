@@ -171,6 +171,43 @@
   }
 }
 
+.editor-youtube-row {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  flex: 1 0 100%;
+  width: 100%;
+  margin-top: 0;
+}
+
+.editor-youtube-icon {
+  color: #ef4444;
+  font-size: 20px;
+  flex-shrink: 0;
+}
+
+.editor-youtube-input {
+  flex: 1;
+  min-width: 0;
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 0.8rem;
+}
+
+.editor-youtube-status {
+  font-size: 0.72rem;
+  font-weight: 600;
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
+.editor-youtube-status.valid {
+  color: #22c55e;
+}
+
+.editor-youtube-status.invalid {
+  color: #ef4444;
+}
+
 .editor-rtl-pill {
   display: flex;
   align-items: center;

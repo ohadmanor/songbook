@@ -63,7 +63,11 @@ let state = {
   metroMode: 'off',
   metroBeatCounter: 0,
   metroIntervalId: null,
-  isFullscreen: false
+  isFullscreen: false,
+
+  youtubeActiveSongId: null,
+  youtubeDockOpen: false,
+  youtubeDockMode: 'mini'
 };
 
 const safeStorage = {
@@ -165,6 +169,9 @@ const el = {
   formArtist: document.getElementById('form-artist'),
   formKey: document.getElementById('form-key'),
   formRtl: document.getElementById('form-rtl'),
+  formYoutubeUrl: document.getElementById('form-youtube-url'),
+  youtubeUrlStatus: document.getElementById('youtube-url-status'),
+  youtubeDock: document.getElementById('youtube-player-dock'),
   formText: document.getElementById('form-text'),
   remarksGroup: document.getElementById('remarks-group'),
   formRemarks: document.getElementById('form-remarks'),
@@ -288,5 +295,8 @@ function showView(viewId) {
 
   if (el.mainToolbar) {
     el.mainToolbar.style.display = (viewId === 'song-viewport') ? 'flex' : 'none';
+  }
+  if (viewId !== 'song-viewport' && typeof closeYouTubeDock === 'function' && state.youtubeDockOpen) {
+    closeYouTubeDock();
   }
 }
