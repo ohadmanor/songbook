@@ -1088,8 +1088,49 @@ strong .chord, .chord strong {
   background-color: var(--bg-primary);
   border: 1px solid var(--border-color);
   border-radius: 8px;
-  transition: background-color 0.2s, border-color 0.2s;
+  transition: background-color 0.2s, border-color 0.2s, box-shadow 0.2s;
   gap: 0.5rem;
+}
+
+.setlist-song-row.dragging {
+  border-color: var(--accent-color);
+  background-color: var(--bg-primary);
+  box-shadow: 0 10px 24px rgba(0, 0, 0, 0.22);
+  position: relative;
+  z-index: 20;
+  will-change: transform;
+}
+
+.setlist-songs-dragging {
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+.setlist-drag-handle {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 20px;
+  height: 28px;
+  flex-shrink: 0;
+  color: var(--text-secondary);
+  cursor: grab;
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+  border-radius: 4px;
+  transition: color 0.15s ease, background-color 0.15s ease;
+}
+
+.setlist-drag-handle:hover {
+  color: var(--text-primary);
+  background-color: var(--bg-secondary);
+}
+
+.setlist-song-row.dragging .setlist-drag-handle,
+.setlist-drag-handle:active {
+  cursor: grabbing;
+  color: var(--accent-color);
 }
 
 .setlist-song-row:hover {

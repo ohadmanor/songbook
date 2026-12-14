@@ -5442,6 +5442,7 @@ function renderSetlistEditor() {
 
     const row = document.createElement('div');
     row.className = 'setlist-song-row';
+    row.dataset.setlistIndex = String(index);
 
     let displayKey = 'Orig';
     if (mergedSong.key) {
@@ -5460,7 +5461,18 @@ function renderSetlistEditor() {
       </div>
     ` : '';
 
+    const dragHandleHtml = isOwner ? `
+      <span class="setlist-drag-handle" title="Drag to reorder" aria-label="Drag to reorder">
+        <svg width="12" height="16" viewBox="0 0 12 16" fill="currentColor" aria-hidden="true">
+          <circle cx="3.5" cy="3" r="1.25"/><circle cx="8.5" cy="3" r="1.25"/>
+          <circle cx="3.5" cy="8" r="1.25"/><circle cx="8.5" cy="8" r="1.25"/>
+          <circle cx="3.5" cy="13" r="1.25"/><circle cx="8.5" cy="13" r="1.25"/>
+        </svg>
+      </span>
+    ` : '';
+
     row.innerHTML = `
+      ${dragHandleHtml}
       <div class="setlist-song-info" ${isRtlStyle}>
         <div class="setlist-song-title">${escapeHTML(mergedSong.title)}</div>
         <div class="setlist-song-artist">${escapeHTML(mergedSong.artist)}</div>
@@ -5469,8 +5481,6 @@ function renderSetlistEditor() {
       <div class="setlist-song-controls">
         <span class="setlist-song-key-badge">${displayKey}</span>
         ${isOwner ? `
-        <button class="setlist-row-btn move-up-btn" title="Move Up" ${index === 0 ? 'disabled' : ''}>▲</button>
-        <button class="setlist-row-btn move-down-btn" title="Move Down" ${index === setlist.songs.length - 1 ? 'disabled' : ''}>▼</button>
         <button class="setlist-row-btn remove-song-btn" title="Remove" style="color: #ef4444;">×</button>
         ` : ''}
       </div>
@@ -5493,58 +5503,9 @@ function renderSetlistEditor() {
       el.songViewport.scrollTop = 0;
     });
 
-    const moveUpBtn = row.querySelector('.move-up-btn');
-    if (moveUpBtn) {
-      moveUpBtn.addEventListener('click', async (e) => {
-        e.stopPropagation();
-        if (index > 0) {
-          const temp = setlist.songs[index];
-          setlist.songs[index] = setlist.songs[index - 1];
-          setlist.songs[index - 1] = temp;
-
-          try {
-            await dbPutSetlist(db, setlist);
-          } catch (err) { console.error(err); }
-
-          if (state.activeSetlistId === setlist.id) {
-            if (state.activeSetlistSongIndex === index) {
-              state.activeSetlistSongIndex = index - 1;
-            } else if (state.activeSetlistSongIndex === index - 1) {
-              state.activeSetlistSongIndex = index;
-            }
-          }
-
-          renderSetlistEditor();
-          renderActiveSong();
-        }
-      });
-    }
-
-    const moveDownBtn = row.querySelector('.move-down-btn');
-    if (moveDownBtn) {
-      moveDownBtn.addEventListener('click', async (e) => {
-        e.stopPropagation();
-        if (index < setlist.songs.length - 1) {
-          const temp = setlist.songs[index];
-          setlist.songs[index] = setlist.songs[index + 1];
-          setlist.songs[index + 1] = temp;
-
-          try {
-            await dbPutSetlist(db, setlist);
-          } catch (err) { console.error(err); }
-
-          if (state.activeSetlistId === setlist.id) {
-            if (state.activeSetlistSongIndex === index) {
-              state.activeSetlistSongIndex = index + 1;
-            } else if (state.activeSetlistSongIndex === index + 1) {
-              state.activeSetlistSongIndex = index;
-            }
-          }
-
-          renderSetlistEditor();
-          renderActiveSong();
-        }
-      });
+    const dragHandle = row.querySelector('.setlist-drag-handle');
+    if (dragHandle) {
+      initSetlistRowDrag(dragHandle, row, setlist);
     }
 
     const removeBtn = row.querySelector('.remove-song-btn');
@@ -5571,6 +5532,147 @@ function renderSetlistEditor() {
     }
 
     el.setlistSongsContainer.appendChild(row);
+  });
+}
+
+function initSetlistRowDrag(handle, row, setlist) {
+  handle.addEventListener('pointerdown', (e) => {
+    if (e.pointerType === 'mouse' && e.button !== 0) return;
+    e.preventDefault();
+    e.stopPropagation();
+
+    const container = el.setlistSongsContainer;
+    if (!container) return;
+
+    const initialRows = Array.from(container.querySelectorAll('.setlist-song-row'));
+    const initialIndices = initialRows.map(r => Number(r.dataset.setlistIndex));
+    if (initialRows.length < 2) return;
+
+    let lastClientY = e.clientY;
+    let currentOffsetY = 0;
+
+    row.classList.add('dragging');
+    row.style.transition = 'none';
+    row.style.transform = 'translate3d(0, 0, 0) scale(1.02)';
+    container.classList.add('setlist-songs-dragging');
+
+    const animateSiblingSwap = (siblings, moveFn) => {
+      const beforeTops = new Map();
+      siblings.forEach(s => beforeTops.set(s, s.getBoundingClientRect().top));
+      const rowBeforeTop = row.getBoundingClientRect().top;
+
+      moveFn();
+
+      const rowAfterTop = row.getBoundingClientRect().top;
+      currentOffsetY -= (rowAfterTop - rowBeforeTop);
+
+      siblings.forEach(s => {
+        s.style.transition = 'none';
+        s.style.transform = '';
+      });
+      // Force layout read so FLIP deltas use true target positions
+      siblings.forEach(s => {
+        const afterTop = s.getBoundingClientRect().top;
+        const delta = beforeTops.get(s) - afterTop;
+        if (Math.abs(delta) > 0.5) {
+          s.style.transform = `translate3d(0, ${delta}px, 0)`;
+        }
+      });
+
+      requestAnimationFrame(() => {
+        siblings.forEach(s => {
+          if (s.style.transform) {
+            s.style.transition = 'transform 180ms cubic-bezier(0.2, 0.8, 0.2, 1)';
+            s.style.transform = '';
+          }
+        });
+      });
+    };
+
+    const onPointerMove = (moveEvent) => {
+      moveEvent.preventDefault();
+      const clientY = moveEvent.clientY;
+      currentOffsetY += (clientY - lastClientY);
+      lastClientY = clientY;
+
+      // Auto-scroll container when dragging near top or bottom edges
+      const containerRect = container.getBoundingClientRect();
+      const edgeThreshold = 28;
+      const prevScrollTop = container.scrollTop;
+      if (clientY < containerRect.top + edgeThreshold) {
+        container.scrollTop -= 8;
+      } else if (clientY > containerRect.bottom - edgeThreshold) {
+        container.scrollTop += 8;
+      }
+      currentOffsetY += (container.scrollTop - prevScrollTop);
+
+      const siblings = Array.from(container.querySelectorAll('.setlist-song-row:not(.dragging)'));
+      const nextSibling = siblings.find((sibling) => {
+        const rect = sibling.getBoundingClientRect();
+        return clientY < rect.top + rect.height / 2;
+      });
+
+      if (nextSibling) {
+        if (row.nextElementSibling !== nextSibling) {
+          animateSiblingSwap(siblings, () => container.insertBefore(row, nextSibling));
+        }
+      } else if (container.lastElementChild !== row) {
+        animateSiblingSwap(siblings, () => container.appendChild(row));
+      }
+
+      row.style.transform = `translate3d(0, ${currentOffsetY}px, 0) scale(1.02)`;
+    };
+
+    const onPointerEnd = async () => {
+      window.removeEventListener('pointermove', onPointerMove);
+      window.removeEventListener('pointerup', onPointerEnd);
+      window.removeEventListener('pointercancel', onPointerEnd);
+
+      // Smoothly settle dragged row into its target slot
+      row.style.transition = 'transform 160ms cubic-bezier(0.2, 0.8, 0.2, 1), box-shadow 160ms ease';
+      row.style.transform = 'translate3d(0, 0, 0) scale(1)';
+
+      await new Promise(resolve => setTimeout(resolve, 165));
+
+      row.classList.remove('dragging');
+      row.style.transition = '';
+      row.style.transform = '';
+      container.classList.remove('setlist-songs-dragging');
+      container.querySelectorAll('.setlist-song-row').forEach(r => {
+        r.style.transition = '';
+        r.style.transform = '';
+      });
+
+      const finalRows = Array.from(container.querySelectorAll('.setlist-song-row'));
+      const newOrderIndices = finalRows.map(r => Number(r.dataset.setlistIndex));
+      const orderChanged = newOrderIndices.some((origIdx, pos) => origIdx !== initialIndices[pos]);
+      if (!orderChanged) return;
+
+      const originalSongs = setlist.songs.slice();
+      initialIndices.forEach((targetSlot, pos) => {
+        setlist.songs[targetSlot] = originalSongs[newOrderIndices[pos]];
+      });
+
+      if (state.activeSetlistId === setlist.id && state.activeSetlistSongIndex !== null) {
+        const movedPos = newOrderIndices.indexOf(state.activeSetlistSongIndex);
+        if (movedPos !== -1) {
+          state.activeSetlistSongIndex = initialIndices[movedPos];
+        }
+      }
+
+      try {
+        await dbPutSetlist(db, setlist);
+      } catch (err) {
+        console.error(err);
+      }
+
+      renderSetlistEditor();
+      renderActiveSong();
+    };
+
+    window.addEventListener('pointermove', onPointerMove);
+    window.addEventListener('pointerup', onPointerEnd);
+    window.addEventListener('pointercancel', onPointerEnd);
   });
 }
 
