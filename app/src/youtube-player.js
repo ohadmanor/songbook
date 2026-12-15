@@ -12,6 +12,27 @@ let ytIsPlaying = false;
 const YT_SPEEDS = [1, 0.75, 0.5];
 let ytSpeedIndex = 0;
 
+// --- Key-matched audio --------------------------------------------------------
+// The player is a cross-origin iframe, so this page cannot reach its audio. In
+// the Android app, and in Chrome/Edge with the Songbook Key Shift extension, a
+// helper (src/youtube-pitch-frame.js) runs inside the YouTube frame and shifts
+// the pitch on request; see that file for the message protocol. Nothing is posted to the frame until the helper has announced
+// itself, so a plain browser never sends YouTube anything unexpected.
+const YT_PITCH_SET = 'songbook:pitch';
+const YT_PITCH_STATUS = 'songbook:pitch-status';
+let ytPitchBridge = null; // last status from the frame helper; null until one arrives
+
+// Store pages of the Songbook Key Shift extension. Paste each one in once the
+// extension is published there; until then the player explains the original
+// key without offering a link. Edge installs from the Chrome Web Store too,
+// after one extra "Allow extensions from other stores" click, so the Chrome
+// link stands in while the Edge one is empty.
+const KEY_SHIFT_STORE_URLS = {
+  chrome: '', // https://chromewebstore.google.com/detail/<item id>
+  edge: ''    // https://microsoftedge.microsoft.com/addons/detail/<product id>
+};
+let ytKeyShiftInstallClicked = false;
+
 function parseYouTubeStartSeconds(rawTime) {
   if (!rawTime) return 0;
   const str = String(rawTime).trim();
@@ -160,6 +181,154 @@ function applyYouTubeDockMode(mode) {
   updateYouTubeDockControlsUI();
 }
 
+/**
+ * Semitones to shift the audio for a display transpose offset. A key is a pitch
+ * class, so +7 and -5 give the same key; the audio takes the shorter way
+ * because a smaller shift sounds noticeably more natural.
+ */
+function youtubeAudioSemitones(offset) {
+  let n = Math.round(offset || 0) % 12;
+  if (n > 6) n -= 12;
+  if (n < -6) n += 12;
+  return n;
+}
+
+function getYouTubeIframe() {
+  const node = document.getElementById('yt-iframe-target');
+  return node && node.tagName === 'IFRAME' ? node : null;
+}
+
+// Desktop Chrome, Edge and other Chromium browsers can run the Songbook Key
+// Shift extension (devops/chrome-extension); mobile Chromium has no extensions.
+function canUseKeyShiftExtension() {
+  const uaData = navigator.userAgentData;
+  return !!uaData && !uaData.mobile && Array.isArray(uaData.brands) &&
+    uaData.brands.some((b) => /Chromium/i.test(b.brand));
+}
+
+function keyShiftStoreUrl() {
+  const brands = (navigator.userAgentData && navigator.userAgentData.brands) || [];
+  const isEdge = brands.some((b) => /Edge/i.test(b.brand));
+  return (isEdge && KEY_SHIFT_STORE_URLS.edge) || KEY_SHIFT_STORE_URLS.chrome;
+}
+
+function isAndroidPitchUnsupported() {
+  const bridge = window.AndroidApp;
+  if (!bridge || typeof bridge.isYouTubePitchSupported !== 'function') return false;
+  try {
+    return !bridge.isYouTubePitchSupported();
+  } catch (e) {
+    return false;
+  }
+}
+
+function updateYouTubeKeyUI() {
+  const badge = document.getElementById('yt-key-badge');
+  const note = document.getElementById('yt-key-note');
+  const offset = state.transposeOffset || 0;
+  const semitones = youtubeAudioSemitones(offset);
+  const following = !!ytPitchBridge && !ytPitchBridge.error && semitones !== 0;
+
+  if (badge) {
+    const pending = following && (ytPitchBridge.semitones !== semitones || !ytPitchBridge.active);
+    badge.hidden = !following;
+    badge.classList.toggle('pending', pending);
+    if (following) {
+      const steps = Math.abs(semitones);
+      badge.textContent = `♪ ${offset > 0 ? '+' : ''}${offset}`;
+      badge.title = `YouTube audio follows the displayed key ` +
+        `(shifted ${steps} semitone${steps === 1 ? '' : 's'} ${semitones > 0 ? 'up' : 'down'})` +
+        (pending ? ' — starting…' : '');
+    }
+  }
+
+  if (note) {
+    let msg = '';
+    let installUrl = '';
+    if (semitones !== 0) {
+      if (ytPitchBridge && ytPitchBridge.error === 'audio-blocked') {
+        msg = 'Could not start key-matched audio. Tap the video, then change the key again.';
+      } else if (ytPitchBridge && ytPitchBridge.error) {
+        msg = 'This video’s audio cannot follow the key; it plays in the original key.';
+      } else if (!ytPitchBridge && ytPlayerReady) {
+        // A helper announces itself before the player is ready, so by now its
+        // absence is settled; saying so earlier would flash past those who have it.
+        if (isAndroidPitchUnsupported()) {
+          msg = 'Key-matched YouTube audio needs a newer Android System WebView. The audio plays in the original key.';
+        } else if (!window.AndroidApp && canUseKeyShiftExtension()) {
+          installUrl = keyShiftStoreUrl();
+          if (installUrl && ytKeyShiftInstallClicked) {
+            // A fresh install starts in this tab by itself (devops/chrome-extension/background.js).
+            msg = 'Once the extension is added, the audio follows the key by itself. If it does not, reload this page.';
+          } else if (installUrl) {
+            msg = 'YouTube audio plays in the original key. To hear it in the displayed key, add the free Songbook Key Shift extension.';
+          } else {
+            msg = 'YouTube audio plays in the original key. Add the Songbook Key Shift extension to Chrome or Edge to hear it in the displayed key.';
+          }
+        } else if (!window.AndroidApp) {
+          msg = 'YouTube audio plays in the original key here. The Android app and the Chrome/Edge extension play it in the displayed key.';
+        }
+      }
+    }
+    renderYouTubeKeyNote(note, msg, installUrl);
+  }
+}
+
+function renderYouTubeKeyNote(note, msg, installUrl) {
+  // Rebuilt only when it changes, so a link being pointed at keeps its focus.
+  const key = `${msg}\n${installUrl}`;
+  if (note.dataset.key === key) return;
+  note.dataset.key = key;
+  note.textContent = msg;
+  if (msg && installUrl) {
+    const link = document.createElement('a');
+    link.className = 'youtube-dock-note-action';
+    link.href = installUrl;
+    link.target = '_blank';
+    link.rel = 'noopener';
+    link.textContent = ytKeyShiftInstallClicked ? 'Open the store page again' : 'Get the extension';
+    link.addEventListener('click', () => {
+      ytKeyShiftInstallClicked = true;
+      // After the store tab opens, so the link is not swapped out from under the click.
+      setTimeout(updateYouTubeKeyUI, 0);
+    });
+    note.append(' ', link);
+  }
+  note.style.display = msg ? 'block' : 'none';
+}
+
+/** Tell the frame helper which key to play in; a no-op until it has announced itself. */
+function syncYouTubePitch() {
+  updateYouTubeKeyUI();
+  if (!ytPitchBridge) return;
+  const frame = getYouTubeIframe();
+  if (!frame || !frame.contentWindow) return;
+  const semitones = youtubeAudioSemitones(state.transposeOffset);
+  if (ytPitchBridge.semitones === semitones) return;
+  let targetOrigin;
+  try {
+    targetOrigin = new URL(frame.src).origin;
+  } catch (e) {
+    return;
+  }
+  frame.contentWindow.postMessage({ type: YT_PITCH_SET, semitones }, targetOrigin);
+}
+
+function handleYouTubePitchMessage(event) {
+  const data = event.data;
+  if (!data || typeof data !== 'object' || data.type !== YT_PITCH_STATUS) return;
+  const frame = getYouTubeIframe();
+  if (!frame || event.source !== frame.contentWindow) return;
+  ytPitchBridge = {
+    semitones: Number(data.semitones) || 0,
+    active: !!data.active,
+    error: typeof data.error === 'string' ? data.error : null
+  };
+  // Re-sends when the frame disagrees with the current key: covers a freshly
+  // loaded frame (it starts at 0) and a key change made while one was in flight.
+  syncYouTubePitch();
+}
+
 function setYouTubeStatusMessage(msg) {
   const statusEl = document.getElementById('yt-dock-status');
   if (!statusEl) return;
@@ -221,6 +390,7 @@ function createOrLoadYouTubeVideo(parsed, autoplay = false) {
           onReady: (event) => {
             ytPlayerReady = true;
             event.target.setPlaybackRate(YT_SPEEDS[ytSpeedIndex]);
+            syncYouTubePitch();
             if (ytPendingLoad && ytPendingLoad.parsed.videoId !== parsed.videoId) {
               const next = ytPendingLoad;
               ytPendingLoad = null;
@@ -288,6 +458,7 @@ function openYouTubeDock(song, autoplay = true) {
   el.youtubeDock.style.display = 'flex';
   createOrLoadYouTubeVideo(parsed, autoplay);
   updateYouTubeHeaderButtonState();
+  syncYouTubePitch();
 }
 
 function closeYouTubeDock() {
@@ -313,6 +484,11 @@ function updateYouTubeHeaderButtonState() {
 }
 
 function onActiveSongChangedForYouTube(song) {
+  // Every key change re-renders the song and lands here, as does every song
+  // change (which resets or restores the offset), so this keeps the audio's
+  // key in step with what is on screen.
+  syncYouTubePitch();
+
   if (!song) {
     closeYouTubeDock();
     state.youtubeActiveSongId = null;
@@ -347,6 +523,8 @@ function initYouTubeDockListeners() {
   const speedBtn = document.getElementById('yt-speed-btn');
   const expandBtn = document.getElementById('yt-expand-btn');
   const closeBtn = document.getElementById('yt-close-btn');
+
+  window.addEventListener('message', handleYouTubePitchMessage);
 
   if (playBtn) {
     playBtn.addEventListener('click', () => {

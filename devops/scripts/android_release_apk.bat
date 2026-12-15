@@ -2,14 +2,21 @@
 setlocal
 cd /d "%~dp0..\.."
 
-echo [1/3] Syncing app/ assets to Android...
+echo [1/4] Syncing app/ assets to Android...
 python devops\tools\sync_android.py
 if errorlevel 1 (
     echo Asset sync failed.
     exit /b 1
 )
 
-echo [2/3] Building Android release APK...
+echo [2/4] Packaging the Songbook Key Shift browser extension...
+python devops\tools\build_chrome_extension.py
+if errorlevel 1 (
+    echo Extension packaging failed.
+    exit /b 1
+)
+
+echo [3/4] Building Android release APK...
 pushd devops\android
 call .\gradlew.bat assembleRelease
 set BUILD_ERR=%errorlevel%
@@ -19,7 +26,7 @@ if not "%BUILD_ERR%"=="0" (
     exit /b %BUILD_ERR%
 )
 
-echo [3/3] Verifying devops\output\songbook-release.apk...
+echo [4/4] Verifying devops\output\songbook-release.apk...
 if exist devops\output\songbook-release.apk (
     echo Done! Release APK: devops\output\songbook-release.apk
 ) else (

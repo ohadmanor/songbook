@@ -298,21 +298,18 @@ function bindEvents(db) {
     });
   }
 
-  // Auto Scroll Slider
-  el.scrollSpeedSlider.addEventListener('input', (e) => {
-    state.scrollSpeed = parseInt(e.target.value);
-    if (el.fullscreenScrollSpeedSlider) {
-      el.fullscreenScrollSpeedSlider.value = e.target.value;
-    }
-  });
-
-  if (el.fullscreenScrollSpeedSlider) {
-    el.fullscreenScrollSpeedSlider.addEventListener('input', (e) => {
-      state.scrollSpeed = parseInt(e.target.value);
-      if (el.scrollSpeedSlider) {
-        el.scrollSpeedSlider.value = e.target.value;
-      }
-    });
+  // Auto Scroll Speed Controls
+  if (el.scrollSpeedDecBtn) {
+    el.scrollSpeedDecBtn.addEventListener('click', () => changeScrollSpeed(-1));
+  }
+  if (el.scrollSpeedIncBtn) {
+    el.scrollSpeedIncBtn.addEventListener('click', () => changeScrollSpeed(1));
+  }
+  if (el.fullscreenScrollSpeedDecBtn) {
+    el.fullscreenScrollSpeedDecBtn.addEventListener('click', () => changeScrollSpeed(-1));
+  }
+  if (el.fullscreenScrollSpeedIncBtn) {
+    el.fullscreenScrollSpeedIncBtn.addEventListener('click', () => changeScrollSpeed(1));
   }
 
   // Auto Scroll Toggle
@@ -1893,6 +1890,11 @@ function renderSongList() {
       <div style="display: flex; align-items: center; margin-bottom: 2px;">
         ${favHtml}
         <span class="song-title" style="flex: 1; word-break: break-word;">${escapeHTML(song.title)}</span>
+        <button type="button" class="add-to-setlist-btn" data-id="${song.id}" title="Add to Setlist" aria-label="Add to Setlist">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" style="display: block;">
+            <path d="M14 10H3v2h11v-2zm0-4H3v2h11V6zm4 8v-4h-2v4h-4v2h4v4h2v-4h4v-2h-4zM3 16h7v-2H3v2z"/>
+          </svg>
+        </button>
       </div>
       <div class="song-details" style="margin-left: 1.5rem;">
         <span>${escapeHTML(song.artist)}</span>
@@ -1902,6 +1904,16 @@ function renderSongList() {
         </div>
       </div>
     `;
+
+    const addToSetlistBtn = item.querySelector('.add-to-setlist-btn');
+    if (addToSetlistBtn) {
+      addToSetlistBtn.addEventListener('click', (e) => {
+        e.stopPropagation();
+        if (typeof openAddToSetlistModal === 'function') {
+          openAddToSetlistModal(song.id);
+        }
+      });
+    }
 
     const favBtn = item.querySelector('.favorite-btn');
     if (favBtn) {

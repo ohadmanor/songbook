@@ -1,0 +1,56 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="128" height="128" viewBox="0 0 128 128">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#4d8dff"/>
+      <stop offset="0.55" stop-color="#1d5ce6"/>
+      <stop offset="1" stop-color="#0b3aa6"/>
+    </linearGradient>
+    <linearGradient id="gloss" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#fff" stop-opacity="0.30"/>
+      <stop offset="1" stop-color="#fff" stop-opacity="0"/>
+    </linearGradient>
+    <linearGradient id="whiteKey" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#d0ddf8"/>
+      <stop offset="0.3" stop-color="#f8faff"/>
+      <stop offset="1" stop-color="#dfe8fb"/>
+    </linearGradient>
+    <linearGradient id="blackKey" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#0c1736"/>
+      <stop offset="1" stop-color="#2a3a66"/>
+    </linearGradient>
+    <clipPath id="tile"><rect x="16" y="16" width="96" height="96" rx="22"/></clipPath>
+    <filter id="lift" x="-30%" y="-30%" width="160%" height="160%">
+      <feDropShadow dx="0" dy="1.4" stdDeviation="1.3" flood-color="#00174f" flood-opacity="0.5"/>
+    </filter>
+  </defs>
+  <g clip-path="url(#tile)">
+    <rect x="16" y="16" width="96" height="96" fill="url(#bg)"/>
+    <rect x="16" y="16" width="96" height="42" fill="url(#gloss)"/>
+    <rect x="16" y="80" width="96" height="32" fill="url(#whiteKey)"/>
+    <g fill="#93a9d8">
+      <rect x="34.45" y="80" width="1.5" height="32"/>
+      <rect x="53.65" y="80" width="1.5" height="32"/>
+      <rect x="72.85" y="80" width="1.5" height="32"/>
+      <rect x="92.05" y="80" width="1.5" height="32"/>
+    </g>
+    <g fill="url(#blackKey)">
+      <rect x="29.2" y="78" width="12" height="22" rx="2"/>
+      <rect x="48.4" y="78" width="12" height="22" rx="2"/>
+      <rect x="86.8" y="78" width="12" height="22" rx="2"/>
+    </g>
+    <rect x="16" y="76.5" width="96" height="4" fill="#082a72"/>
+  </g>
+  <rect x="17.5" y="17.5" width="93" height="93" rx="20.5" fill="none" stroke="#fff" stroke-opacity="0.3" stroke-width="1.5"/>
+  <rect x="16.5" y="16.5" width="95" height="95" rx="21.5" fill="none" stroke="#0a3594" stroke-opacity="0.85" stroke-width="1"/>
+  <g fill="#fff" filter="url(#lift)">
+    <ellipse cx="40" cy="62" rx="8" ry="6" transform="rotate(-22 40 62)"/>
+    <ellipse cx="64" cy="56" rx="8" ry="6" transform="rotate(-22 64 56)"/>
+    <rect x="44.35" y="31" width="3.4" height="30"/>
+    <rect x="68.35" y="25" width="3.4" height="30"/>
+    <polygon points="44.35,30 71.75,24 71.75,32.5 44.35,38.5"/>
+  </g>
+  <g fill="#aee8ff" stroke="#aee8ff" stroke-width="3" stroke-linejoin="round" filter="url(#lift)">
+    <polygon points="92,27 100,37 84,37"/>
+    <polygon points="92,66 100,56 84,56"/>
+  </g>
+</svg>

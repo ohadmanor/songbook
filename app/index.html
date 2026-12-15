@@ -167,7 +167,9 @@
           <!-- Auto Scroll controls (Play) -->
           <div class="control-group" id="toolbar-scroll-group">
             <button class="btn autoscroll-btn" id="scroll-toggle-btn" style="padding: 4px 8px; flex: none;">Play</button>
-            <input type="range" id="scroll-speed-slider" min="1" max="10" value="5" style="width: 50px; cursor: pointer;">
+            <button class="control-btn" id="scroll-speed-dec-btn" title="Decrease Scroll Speed">-</button>
+            <span class="control-value" id="scroll-speed-val" style="min-width: 18px;">5</span>
+            <button class="control-btn" id="scroll-speed-inc-btn" title="Increase Scroll Speed">+</button>
           </div>
 
           <!-- Maximize Button (Fullscreen) -->
@@ -294,6 +296,7 @@
             <span class="youtube-dock-title" id="yt-dock-title"></span>
           </div>
           <div class="youtube-dock-right">
+            <span class="youtube-key-badge" id="yt-key-badge" hidden></span>
             <button type="button" class="btn youtube-speed-btn" id="yt-speed-btn" title="Playback Speed">1.0x</button>
             <button type="button" class="btn youtube-expand-btn" id="yt-expand-btn" title="Expand Video" aria-label="Expand Video">
               <svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor" style="display: block;">
@@ -304,6 +307,7 @@
           </div>
         </div>
         <div class="youtube-dock-status" id="yt-dock-status" style="display: none;"></div>
+        <div class="youtube-dock-note" id="yt-key-note" style="display: none;"></div>
         <div class="youtube-dock-footer">
           <label class="youtube-sync-label">
             <input type="checkbox" id="yt-sync-scroll">
@@ -656,6 +660,33 @@
     </div>
   </div>
 
+  <!-- Add Song to Setlist Modal -->
+  <div class="modal-overlay" id="add-to-setlist-modal">
+    <div class="modal-content" style="max-width: 420px;">
+      <div class="modal-header">
+        <div>
+          <h2 style="font-size: 1.1rem; margin: 0;">Add to Setlist</h2>
+          <div id="add-to-setlist-song-label" style="font-size: 0.8rem; color: var(--text-secondary); margin-top: 0.2rem;"></div>
+        </div>
+        <button class="btn" id="close-add-to-setlist-modal-btn" style="border: none; padding: 4px 8px; font-size: 1.2rem; cursor: pointer;" aria-label="Close">×</button>
+      </div>
+      <div class="modal-body" style="display: flex; flex-direction: column; gap: 0.85rem;">
+        <div id="add-to-setlist-transpose-row" style="display: none; align-items: center; gap: 0.5rem; padding: 0.45rem 0.65rem; background: var(--bg-secondary); border: 1px solid var(--border-color); border-radius: 6px; font-size: 0.85rem;">
+          <input type="checkbox" id="add-to-setlist-transpose-checkbox" checked style="cursor: pointer;">
+          <label for="add-to-setlist-transpose-checkbox" id="add-to-setlist-transpose-label" style="margin: 0; cursor: pointer;">Include current transpose</label>
+        </div>
+        <div id="add-to-setlist-options" class="add-to-setlist-options"></div>
+        <div class="add-to-setlist-create-row">
+          <input type="text" id="add-to-setlist-new-name" class="form-control" placeholder="New setlist name...">
+          <button type="button" class="btn primary" id="add-to-setlist-create-btn" style="flex: none; white-space: nowrap;">Create &amp; Add</button>
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button class="btn" id="cancel-add-to-setlist-modal-btn">Cancel</button>
+      </div>
+    </div>
+  </div>
+
   <!-- MusicXML Score Editor Modal (layered above the song editor) -->
   <div class="modal-overlay" id="musicxml-editor-modal">
     <div class="modal-content">
@@ -809,7 +840,9 @@
   <!-- Floating Fullscreen Controls (Minimized View) -->
   <div id="fullscreen-controls" class="fullscreen-controls" style="display: none; align-items: center;">
     <span class="control-label" style="font-size: 0.65rem; color: var(--text-primary); opacity: 0.8; font-weight: bold; margin-right: 0.2rem; user-select: none;">Speed</span>
-    <input type="range" id="fullscreen-scroll-speed-slider" min="1" max="10" value="5" style="width: 60px; cursor: pointer; height: 12px; margin-right: 0.4rem; padding: 0;">
+    <button class="control-btn" id="fullscreen-scroll-speed-dec-btn" title="Decrease Scroll Speed" style="width: 24px; height: 24px; font-size: 0.85rem;">-</button>
+    <span class="control-value" id="fullscreen-scroll-speed-val" style="min-width: 18px; font-size: 0.8rem;">5</span>
+    <button class="control-btn" id="fullscreen-scroll-speed-inc-btn" title="Increase Scroll Speed" style="width: 24px; height: 24px; font-size: 0.85rem; margin-right: 0.3rem;">+</button>
     <button class="btn autoscroll-btn" id="fullscreen-scroll-toggle-btn" title="Toggle Auto-Scroll" style="padding: 4px 8px; font-size: 0.75rem; border-radius: 4px; margin-right: 0.5rem; height: 26px; flex: none; width: auto;">Play</button>
     <div style="width: 1px; height: 16px; background-color: var(--border-color); margin-right: 0.5rem;"></div>
     <button class="btn" id="restore-btn" title="Exit Fullscreen" style="border: none; padding: 0; background: transparent; cursor: pointer; display: flex; align-items: center; justify-content: center; width: 24px; height: 24px; color: var(--text-primary); position: static; box-shadow: none;">

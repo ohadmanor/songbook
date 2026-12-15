@@ -1320,8 +1320,10 @@ input:checked + .toggle-slider:before {
     display: none; /* Hide 'Key' label to save horizontal space */
   }
 
-  #scroll-speed-slider {
-    display: none !important; /* Hide slider from top toolbar to prevent overflow */
+  #scroll-speed-dec-btn,
+  #scroll-speed-val,
+  #scroll-speed-inc-btn {
+    display: none !important; /* Hide speed controls from top toolbar on mobile to prevent overflow */
   }
 
   .toolbar-actions {
@@ -1630,6 +1632,41 @@ input:checked + .toggle-slider:before {
   background-color: var(--bg-secondary);
 }
 
+/* Shown while the YouTube audio is being shifted to the displayed key. */
+.youtube-key-badge {
+  flex: none;
+  padding: 2px 7px;
+  border-radius: 999px;
+  font-size: 0.7rem;
+  font-weight: 700;
+  line-height: 1.4;
+  white-space: nowrap;
+  color: var(--accent-color);
+  background-color: var(--accent-light);
+}
+
+.youtube-key-badge[hidden] {
+  display: none;
+}
+
+.youtube-key-badge.pending {
+  opacity: 0.55;
+}
+
+.youtube-dock-note {
+  padding: 4px 10px;
+  font-size: 0.72rem;
+  color: var(--text-secondary);
+  border-top: 1px solid var(--border-color);
+  background-color: var(--bg-secondary);
+}
+
+.youtube-dock-note-action {
+  font-weight: 700;
+  white-space: nowrap;
+  color: var(--accent-color);
+}
+
 .youtube-dock-footer {
   display: none;
   align-items: center;
@@ -1651,6 +1688,111 @@ input:checked + .toggle-slider:before {
   gap: 0.35rem;
   cursor: pointer;
   user-select: none;
+}
+
+/* Add to Setlist Trigger & Modal */
+.add-to-setlist-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border: none;
+  background: transparent;
+  color: var(--text-secondary);
+  cursor: pointer;
+  padding: 4px;
+  margin-left: 0.25rem;
+  border-radius: 6px;
+  flex-shrink: 0;
+  opacity: 0.75;
+  transition: color 0.15s ease, background-color 0.15s ease, opacity 0.15s ease;
+}
+
+.add-to-setlist-btn:hover {
+  color: var(--accent-color);
+  background-color: var(--accent-light);
+  opacity: 1;
+}
+
+.song-item.active .add-to-setlist-btn {
+  color: rgba(255, 255, 255, 0.85);
+  opacity: 1;
+}
+
+.song-item.active .add-to-setlist-btn:hover {
+  color: #ffffff;
+  background-color: rgba(255, 255, 255, 0.18);
+}
+
+.add-to-setlist-options {
+  display: flex;
+  flex-direction: column;
+  gap: 0.45rem;
+  max-height: 240px;
+  overflow-y: auto;
+}
+
+.add-to-setlist-option {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  width: 100%;
+  padding: 0.65rem 0.8rem;
+  background-color: var(--bg-secondary);
+  border: 1px solid var(--border-color);
+  border-radius: 8px;
+  color: var(--text-primary);
+  cursor: pointer;
+  text-align: left;
+  transition: border-color 0.15s ease, background-color 0.15s ease;
+}
+
+.add-to-setlist-option:hover {
+  border-color: var(--accent-color);
+  background-color: var(--accent-light);
+}
+
+.add-to-setlist-option-info {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.add-to-setlist-option-name {
+  font-weight: 600;
+  font-size: 0.92rem;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.add-to-setlist-option-count {
+  font-size: 0.76rem;
+  color: var(--text-secondary);
+}
+
+.add-to-setlist-option-right {
+  display: flex;
+  align-items: center;
+  gap: 0.45rem;
+  flex-shrink: 0;
+}
+
+.add-to-setlist-badge {
+  font-size: 0.72rem;
+  font-weight: 600;
+  padding: 2px 7px;
+  border-radius: 999px;
+  background-color: var(--accent-light);
+  color: var(--accent-color);
+}
+
+.add-to-setlist-create-row {
+  display: flex;
+  gap: 0.5rem;
+  align-items: center;
+  padding-top: 0.35rem;
+  border-top: 1px solid var(--border-color);
 }
 
 

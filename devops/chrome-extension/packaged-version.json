@@ -1,0 +1,5 @@
+{
+  "note": "Written by devops/tools/build_chrome_extension.py: the last packaged version and a hash of its files. Commit it with manifest.json.",
+  "version": "1.0.0",
+  "contents_sha256": "99ae8aaab33f794f3d3bd4c871127e4c7551c041d3da0aa1fae321c175ec6f8c"
+}

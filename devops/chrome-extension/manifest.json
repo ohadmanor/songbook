@@ -1,0 +1,32 @@
+{
+  "manifest_version": 3,
+  "name": "Songbook Key Shift",
+  "version": "1.0.0",
+  "description": "Plays the Songbook app's YouTube play-along in the key the song is displayed in.",
+  "icons": {
+    "16": "icons/icon16.png",
+    "32": "icons/icon32.png",
+    "48": "icons/icon48.png",
+    "128": "icons/icon128.png"
+  },
+  "background": {
+    "service_worker": "background.js"
+  },
+  "permissions": ["scripting"],
+  "host_permissions": [
+    "https://songbookchordsandlyrics.web.app/*",
+    "https://www.youtube.com/embed/*",
+    "https://www.youtube-nocookie.com/embed/*"
+  ],
+  "content_scripts": [
+    {
+      "matches": [
+        "https://www.youtube.com/embed/*",
+        "https://www.youtube-nocookie.com/embed/*"
+      ],
+      "js": ["config.js", "youtube-pitch-frame.js"],
+      "all_frames": true,
+      "run_at": "document_start"
+    }
+  ]
+}

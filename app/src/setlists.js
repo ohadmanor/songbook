@@ -10,6 +10,14 @@ function resolveSetlistItemTitle(item) {
   return song ? song.title : '';
 }
 
+function canEditSetlist(setlist) {
+  if (!setlist) return false;
+  if (state.currentUser && !state.currentUser.isAnonymous) {
+    return !setlist.ownerId || setlist.ownerId === state.currentUser.uid;
+  }
+  return !setlist.ownerId;
+}
+
 function exportSetlistToFile(setlist) {
   if (!setlist) {
     showToast("No setlist to export.");
@@ -582,24 +590,209 @@ function updateSetlistDropdownHighlight(items) {
   });
 }
 
-async function addSongToActiveSetlist(songId) {
-  const setlist = state.setlists.find(s => s.id === state.activeSetlistId);
-  if (!setlist) return;
+async function addSongToSetlist(setlistId, songId, transposeOffset = 0) {
+  const setlist = state.setlists.find(s => s.id === setlistId);
+  if (!setlist || !canEditSetlist(setlist)) return false;
 
-  setlist.songs.push({ songId, transposeOffset: 0 });
+  if (!Array.isArray(setlist.songs)) {
+    setlist.songs = [];
+  }
+  setlist.songs.push({ songId, transposeOffset });
 
   try {
     await dbPutSetlist(db, setlist);
-    if (el.setlistAddSongSearch) el.setlistAddSongSearch.value = '';
-    if (el.setlistAddSongDropdown) el.setlistAddSongDropdown.style.display = 'none';
-    state.setlistSearchIndex = -1;
-    state.setlistSearchSongs = [];
-    renderSetlistEditor();
-    showToast("Song added to setlist.");
+    if (setlistId === state.activeSetlistId) {
+      if (el.setlistAddSongSearch) el.setlistAddSongSearch.value = '';
+      if (el.setlistAddSongDropdown) el.setlistAddSongDropdown.style.display = 'none';
+      state.setlistSearchIndex = -1;
+      state.setlistSearchSongs = [];
+      renderSetlistEditor();
+    }
+    if (state.activeTab === 'setlists' && !state.activeSetlistId) {
+      renderSetlistsList();
+      renderSetlistsDashboard();
+    }
+    renderToolbarSetlistSelect();
+
+    const song = state.songs.find(s => s.id === songId);
+    const songLabel = song ? `"${song.title}"` : 'Song';
+    showToast(`Added ${songLabel} to "${setlist.name}".`);
+    return true;
   } catch (err) {
+    setlist.songs.pop();
     console.error(err);
     showToast("Failed to add song.");
+    return false;
   }
+}
+
+async function addSongToActiveSetlist(songId) {
+  return addSongToSetlist(state.activeSetlistId, songId, 0);
+}
+
+let addToSetlistTargetSongId = null;
+let addToSetlistTransposeOffset = 0;
+let addToSetlistModalBound = false;
+
+function getSelectedAddToSetlistTranspose() {
+  const transposeCheckbox = document.getElementById('add-to-setlist-transpose-checkbox');
+  if (addToSetlistTransposeOffset !== 0 && transposeCheckbox && transposeCheckbox.checked) {
+    return addToSetlistTransposeOffset;
+  }
+  return 0;
+}
+
+function closeAddToSetlistModal() {
+  const modal = document.getElementById('add-to-setlist-modal');
+  if (modal) modal.classList.remove('active');
+  addToSetlistTargetSongId = null;
+  addToSetlistTransposeOffset = 0;
+}
+
+async function handleCreateAndAddSetlist() {
+  const nameInput = document.getElementById('add-to-setlist-new-name');
+  const name = nameInput ? nameInput.value.trim() : '';
+  if (!name || !addToSetlistTargetSongId) return;
+
+  const songId = addToSetlistTargetSongId;
+  const transposeOffset = getSelectedAddToSetlistTranspose();
+  const newSetlist = {
+    id: 'setlist_' + Date.now(),
+    name: name,
+    songs: [{ songId, transposeOffset }],
+    isShared: false
+  };
+
+  try {
+    if (state.currentUser && !state.currentUser.isAnonymous) {
+      await dbPutSetlist(db, newSetlist);
+    } else {
+      await dbPutSetlist(db, newSetlist);
+      state.setlists.push(newSetlist);
+    }
+    renderToolbarSetlistSelect();
+    if (state.activeTab === 'setlists' && !state.activeSetlistId) {
+      renderSetlistsList();
+      renderSetlistsDashboard();
+    }
+    const song = state.songs.find(s => s.id === songId);
+    const songLabel = song ? `"${song.title}"` : 'Song';
+    showToast(`Created "${newSetlist.name}" and added ${songLabel}.`);
+    closeAddToSetlistModal();
+  } catch (err) {
+    console.error(err);
+    showToast("Failed to create setlist.");
+  }
+}
+
+function ensureAddToSetlistModalBound() {
+  if (addToSetlistModalBound) return;
+  addToSetlistModalBound = true;
+
+  const modal = document.getElementById('add-to-setlist-modal');
+  const closeBtn = document.getElementById('close-add-to-setlist-modal-btn');
+  const cancelBtn = document.getElementById('cancel-add-to-setlist-modal-btn');
+  const createBtn = document.getElementById('add-to-setlist-create-btn');
+  const newNameInput = document.getElementById('add-to-setlist-new-name');
+
+  if (closeBtn) closeBtn.addEventListener('click', closeAddToSetlistModal);
+  if (cancelBtn) cancelBtn.addEventListener('click', closeAddToSetlistModal);
+  if (modal) {
+    modal.addEventListener('click', (e) => {
+      if (e.target === modal) closeAddToSetlistModal();
+    });
+  }
+  if (createBtn) {
+    createBtn.addEventListener('click', handleCreateAndAddSetlist);
+  }
+  if (newNameInput) {
+    newNameInput.addEventListener('keydown', (e) => {
+      if (e.key === 'Enter') {
+        e.preventDefault();
+        handleCreateAndAddSetlist();
+      }
+    });
+  }
+}
+
+function renderAddToSetlistOptions(songId) {
+  const listEl = document.getElementById('add-to-setlist-options');
+  if (!listEl) return;
+  listEl.innerHTML = '';
+
+  const editableSetlists = state.setlists.filter(canEditSetlist);
+  if (editableSetlists.length === 0) {
+    listEl.innerHTML = `
+      <div style="padding: 1rem; text-align: center; color: var(--text-secondary); font-size: 0.85rem; border: 1px dashed var(--border-color); border-radius: 6px;">
+        No editable setlists yet. Create one below to add this song.
+      </div>
+    `;
+    return;
+  }
+
+  editableSetlists.forEach(setlist => {
+    const songsArr = Array.isArray(setlist.songs) ? setlist.songs : [];
+    const matchCount = songsArr.filter(item => item.songId === songId).length;
+    const countLabel = songsArr.length === 1 ? '1 song' : `${songsArr.length} songs`;
+
+    const row = document.createElement('button');
+    row.type = 'button';
+    row.className = 'add-to-setlist-option';
+    row.innerHTML = `
+      <div class="add-to-setlist-option-info">
+        <span class="add-to-setlist-option-name">${escapeHTML(setlist.name)}</span>
+        <span class="add-to-setlist-option-count">${countLabel}</span>
+      </div>
+      <div class="add-to-setlist-option-right">
+        ${matchCount > 0 ? `<span class="add-to-setlist-badge">${matchCount > 1 ? `In setlist (×${matchCount})` : 'In setlist'}</span>` : ''}
+        <span class="material-symbols-outlined" style="font-size: 18px; color: var(--accent-color);">add</span>
+      </div>
+    `;
+
+    row.addEventListener('click', async () => {
+      const ok = await addSongToSetlist(setlist.id, songId, getSelectedAddToSetlistTranspose());
+      if (ok) closeAddToSetlistModal();
+    });
+
+    listEl.appendChild(row);
+  });
+}
+
+function openAddToSetlistModal(songId, options = {}) {
+  const song = state.songs.find(s => s.id === songId);
+  if (!song) return;
+
+  ensureAddToSetlistModalBound();
+
+  addToSetlistTargetSongId = songId;
+  addToSetlistTransposeOffset = Number(options.transposeOffset) || 0;
+
+  const songLabelEl = document.getElementById('add-to-setlist-song-label');
+  if (songLabelEl) {
+    songLabelEl.textContent = song.artist ? `${song.title} — ${song.artist}` : song.title;
+  }
+
+  const transposeRow = document.getElementById('add-to-setlist-transpose-row');
+  const transposeCheckbox = document.getElementById('add-to-setlist-transpose-checkbox');
+  const transposeLabel = document.getElementById('add-to-setlist-transpose-label');
+  if (transposeRow && transposeCheckbox && transposeLabel) {
+    if (addToSetlistTransposeOffset !== 0) {
+      const sign = addToSetlistTransposeOffset > 0 ? '+' : '';
+      transposeLabel.textContent = `Include current transpose (${sign}${addToSetlistTransposeOffset})`;
+      transposeCheckbox.checked = true;
+      transposeRow.style.display = 'flex';
+    } else {
+      transposeRow.style.display = 'none';
+    }
+  }
+
+  const newNameInput = document.getElementById('add-to-setlist-new-name');
+  if (newNameInput) newNameInput.value = '';
+
+  renderAddToSetlistOptions(songId);
+
+  const modal = document.getElementById('add-to-setlist-modal');
+  if (modal) modal.classList.add('active');
 }
 
 function renderSetlistsDashboard() {

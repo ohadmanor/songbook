@@ -265,7 +265,9 @@ function renderActiveSong() {
       const inlineControlsHtml = state.isFullscreen ? `
         <div class="gig-nav-inline-controls">
           <span class="control-label" style="font-size: 0.65rem; color: var(--text-primary); opacity: 0.8; font-weight: bold; margin-right: 0.2rem; user-select: none;">Speed</span>
-          <input type="range" id="gig-inline-speed-slider" min="1" max="10" value="${el.fullscreenScrollSpeedSlider ? el.fullscreenScrollSpeedSlider.value : 5}" style="width: 50px; cursor: pointer; height: 12px; margin-right: 0.3rem; padding: 0;">
+          <button class="control-btn" id="gig-inline-speed-dec-btn" title="Decrease Scroll Speed" style="width: 24px; height: 24px; font-size: 0.85rem;">-</button>
+          <span class="control-value" id="gig-inline-speed-val" style="min-width: 18px; font-size: 0.8rem;">${state.scrollSpeed}</span>
+          <button class="control-btn" id="gig-inline-speed-inc-btn" title="Increase Scroll Speed" style="width: 24px; height: 24px; font-size: 0.85rem; margin-right: 0.2rem;">+</button>
           <button class="btn autoscroll-btn" id="gig-inline-scroll-toggle" title="Toggle Auto-Scroll" style="padding: 4px 8px; font-size: 0.75rem; border-radius: 4px; margin-right: 0.3rem; height: 26px; flex: none; width: auto;">${state.isScrolling ? 'Pause' : 'Play'}</button>
           <div style="width: 1px; height: 16px; background-color: var(--border-color); margin-right: 0.3rem;"></div>
           <button class="btn" id="gig-inline-restore-btn" title="Exit Fullscreen" style="border: none; padding: 0; background: transparent; cursor: pointer; display: flex; align-items: center; justify-content: center; width: 24px; height: 24px; color: var(--text-primary);">
@@ -292,15 +294,16 @@ function renderActiveSong() {
         el.fullscreenControls.style.display = 'none';
       }
 
-      const inlineSpeedSlider = navBar.querySelector('#gig-inline-speed-slider');
+      const inlineSpeedDecBtn = navBar.querySelector('#gig-inline-speed-dec-btn');
+      const inlineSpeedIncBtn = navBar.querySelector('#gig-inline-speed-inc-btn');
       const inlineScrollToggle = navBar.querySelector('#gig-inline-scroll-toggle');
       const inlineRestoreBtn = navBar.querySelector('#gig-inline-restore-btn');
 
-      if (inlineSpeedSlider) {
-        inlineSpeedSlider.addEventListener('input', (e) => {
-          state.scrollSpeed = parseInt(e.target.value);
-          if (el.fullscreenScrollSpeedSlider) el.fullscreenScrollSpeedSlider.value = e.target.value;
-        });
+      if (inlineSpeedDecBtn) {
+        inlineSpeedDecBtn.addEventListener('click', () => changeScrollSpeed(-1));
+      }
+      if (inlineSpeedIncBtn) {
+        inlineSpeedIncBtn.addEventListener('click', () => changeScrollSpeed(1));
       }
       if (inlineScrollToggle) {
         inlineScrollToggle.addEventListener('click', () => {
@@ -357,6 +360,12 @@ function renderActiveSong() {
             + YouTube
           </button>
           ` : '')}
+          <button class="btn" id="song-add-to-setlist-btn" title="Add Song to Setlist" style="flex: none; font-size: 0.8rem; padding: 4px 10px; display: inline-flex; align-items: center; gap: 0.25rem;">
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="currentColor" style="display: block;">
+              <path d="M14 10H3v2h11v-2zm0-4H3v2h11V6zm4 8v-4h-2v4h-4v2h4v4h2v-4h4v-2h-4zM3 16h7v-2H3v2z"/>
+            </svg>
+            <span>Setlist</span>
+          </button>
           ${canEditSong ? `
           <button class="btn" id="edit-active-btn" style="flex: none; font-size: 0.8rem; padding: 4px 10px;">Edit</button>
           ` : ''}
@@ -382,6 +391,13 @@ function renderActiveSong() {
   container.appendChild(body);
   el.songDisplayArea.appendChild(container);
   renderPendingMusicXMLs();
+
+  const addToSetlistBtn = document.getElementById('song-add-to-setlist-btn');
+  if (addToSetlistBtn && typeof openAddToSetlistModal === 'function') {
+    addToSetlistBtn.addEventListener('click', () => {
+      openAddToSetlistModal(song.id, { transposeOffset: state.transposeOffset });
+    });
+  }
 
   const editBtn = document.getElementById('edit-active-btn');
   if (editBtn) {

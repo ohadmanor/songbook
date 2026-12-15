@@ -6,6 +6,9 @@ devops/android/local.properties
 devops/android/captures/
 devops/android/app/src/main/assets/www/
 
+# Copied from app/src by devops/tools/build_chrome_extension.py
+devops/chrome-extension/youtube-pitch-frame.js
+
 # IDE settings
 .idea/
 .vscode/

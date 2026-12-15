@@ -1,0 +1,185 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Songbook Key Shift – Privacy Policy</title>
+  <link rel="icon" type="image/png" href="favicon.png">
+  <style>
+    :root {
+      color-scheme: light dark;
+      --bg: #faf8ff;
+      --text: #191b23;
+      --muted: #545767;
+      --accent: #004ac6;
+      --card: #ffffff;
+      --border: #dcdfea;
+    }
+    @media (prefers-color-scheme: dark) {
+      :root {
+        --bg: #191b23;
+        --text: #f0f0fb;
+        --muted: #b4b7c6;
+        --accent: #b4c5ff;
+        --card: #22252f;
+        --border: #363a48;
+      }
+    }
+    body {
+      margin: 0;
+      background: var(--bg);
+      color: var(--text);
+      font: 16px/1.6 system-ui, -apple-system, "Segoe UI", Roboto, Arial, sans-serif;
+    }
+    main {
+      max-width: 720px;
+      margin: 0 auto;
+      padding: 40px 20px 60px;
+    }
+    header {
+      display: flex;
+      align-items: center;
+      gap: 16px;
+      margin-bottom: 8px;
+    }
+    header svg { flex: none; }
+    h1 {
+      margin: 0;
+      font-size: 1.7rem;
+      line-height: 1.25;
+    }
+    .updated {
+      margin: 4px 0 0;
+      color: var(--muted);
+      font-size: 0.9rem;
+    }
+    .summary {
+      margin: 28px 0 8px;
+      padding: 16px 20px;
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-left: 4px solid var(--accent);
+      border-radius: 8px;
+    }
+    h2 {
+      margin: 32px 0 8px;
+      font-size: 1.2rem;
+    }
+    ul { padding-left: 1.3em; }
+    li { margin: 6px 0; }
+    a { color: var(--accent); }
+    code {
+      font-size: 0.9em;
+      overflow-wrap: anywhere;
+    }
+  </style>
+</head>
+<body>
+  <main>
+    <header>
+      <svg xmlns="http://www.w3.org/2000/svg" width="72" height="72" viewBox="12 12 104 104" aria-hidden="true">
+        <defs>
+          <linearGradient id="bg" x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0" stop-color="#4d8dff"/>
+            <stop offset="0.55" stop-color="#1d5ce6"/>
+            <stop offset="1" stop-color="#0b3aa6"/>
+          </linearGradient>
+          <linearGradient id="gloss" x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0" stop-color="#fff" stop-opacity="0.30"/>
+            <stop offset="1" stop-color="#fff" stop-opacity="0"/>
+          </linearGradient>
+          <linearGradient id="whiteKey" x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0" stop-color="#d0ddf8"/>
+            <stop offset="0.3" stop-color="#f8faff"/>
+            <stop offset="1" stop-color="#dfe8fb"/>
+          </linearGradient>
+          <linearGradient id="blackKey" x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0" stop-color="#0c1736"/>
+            <stop offset="1" stop-color="#2a3a66"/>
+          </linearGradient>
+          <clipPath id="tile"><rect x="16" y="16" width="96" height="96" rx="22"/></clipPath>
+          <filter id="lift" x="-30%" y="-30%" width="160%" height="160%">
+            <feDropShadow dx="0" dy="1.4" stdDeviation="1.3" flood-color="#00174f" flood-opacity="0.5"/>
+          </filter>
+        </defs>
+        <g clip-path="url(#tile)">
+          <rect x="16" y="16" width="96" height="96" fill="url(#bg)"/>
+          <rect x="16" y="16" width="96" height="42" fill="url(#gloss)"/>
+          <rect x="16" y="80" width="96" height="32" fill="url(#whiteKey)"/>
+          <g fill="#93a9d8">
+            <rect x="34.45" y="80" width="1.5" height="32"/>
+            <rect x="53.65" y="80" width="1.5" height="32"/>
+            <rect x="72.85" y="80" width="1.5" height="32"/>
+            <rect x="92.05" y="80" width="1.5" height="32"/>
+          </g>
+          <g fill="url(#blackKey)">
+            <rect x="29.2" y="78" width="12" height="22" rx="2"/>
+            <rect x="48.4" y="78" width="12" height="22" rx="2"/>
+            <rect x="86.8" y="78" width="12" height="22" rx="2"/>
+          </g>
+          <rect x="16" y="76.5" width="96" height="4" fill="#082a72"/>
+        </g>
+        <rect x="17.5" y="17.5" width="93" height="93" rx="20.5" fill="none" stroke="#fff" stroke-opacity="0.3" stroke-width="1.5"/>
+        <rect x="16.5" y="16.5" width="95" height="95" rx="21.5" fill="none" stroke="#0a3594" stroke-opacity="0.85" stroke-width="1"/>
+        <g fill="#fff" filter="url(#lift)">
+          <ellipse cx="40" cy="62" rx="8" ry="6" transform="rotate(-22 40 62)"/>
+          <ellipse cx="64" cy="56" rx="8" ry="6" transform="rotate(-22 64 56)"/>
+          <rect x="44.35" y="31" width="3.4" height="30"/>
+          <rect x="68.35" y="25" width="3.4" height="30"/>
+          <polygon points="44.35,30 71.75,24 71.75,32.5 44.35,38.5"/>
+        </g>
+        <g fill="#aee8ff" stroke="#aee8ff" stroke-width="3" stroke-linejoin="round" filter="url(#lift)">
+          <polygon points="92,27 100,37 84,37"/>
+          <polygon points="92,66 100,56 84,56"/>
+        </g>
+      </svg>
+      <div>
+        <h1>Songbook Key Shift – Privacy Policy</h1>
+        <p class="updated">Last updated: 15 December 2026</p>
+      </div>
+    </header>
+
+    <p>Songbook Key Shift is a browser extension for Chrome and Edge. It makes the YouTube play-along video in the
+      <a href="https://songbookchordsandlyrics.web.app/">Songbook app</a> play in the key the song is displayed in.</p>
+
+    <div class="summary">
+      <strong>In short:</strong> the extension does not collect, store or share any data. It has no account, no
+      analytics and no cookies, it stores nothing, and it makes no network requests of its own.
+    </div>
+
+    <h2>What the extension does</h2>
+    <ul>
+      <li>It runs inside the YouTube player that the Songbook app shows. When you change the key of a song in the app,
+        the app tells the player how many semitones to shift, and the extension shifts the pitch of the video's sound
+        by that amount.</li>
+      <li>The sound is processed as it plays, in your browser's memory, and played straight back. It is never recorded,
+        saved or sent anywhere.</li>
+      <li>The only information passed around is the number of semitones (from the app to the player) and whether the
+        shift is working (from the player back to the app). Both stay inside your browser tab.</li>
+      <li>In YouTube players on any other website, the extension does nothing.</li>
+    </ul>
+
+    <h2>Why it needs its permissions</h2>
+    <ul>
+      <li><strong>YouTube's embedded player</strong> (<code>www.youtube.com/embed</code> and
+        <code>www.youtube-nocookie.com/embed</code>): to shift the sound of the video inside the player. It does not read
+        or change anything else on the page.</li>
+      <li><strong>The Songbook app</strong> (<code>songbookchordsandlyrics.web.app</code>) and <strong>scripting</strong>:
+        used once, when the extension is installed, to start it in Songbook tabs that are already open, so you do not
+        have to reload the page.</li>
+    </ul>
+
+    <h2>Other services</h2>
+    <p>The video itself is played by YouTube, under the <a href="https://policies.google.com/privacy">Google Privacy
+      Policy</a>. The Songbook app has features of its own, such as signing in to sync your songs; this policy covers
+      only the extension. The extension does not sell or transfer any data, because it has none.</p>
+
+    <h2>Changes</h2>
+    <p>If this ever changes, this page will be updated before the new version of the extension is published, and the
+      date at the top will change with it.</p>
+
+    <h2>Contact</h2>
+    <p>For questions about this policy, use the contact email shown on the extension's page in the Chrome Web Store.</p>
+  </main>
+</body>
+</html>

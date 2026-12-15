@@ -17,6 +17,11 @@ It is distributed as both a **standalone portable HTML sheet** (for any browser 
   * **Notation** — click a note, a chord symbol or a bar in the rendered score and edit it in place: pitch and octave, note value (whole down to 16th) and dots, accidentals (`#`, `b`, natural, or back to the key signature), rest/note, ties, insert and delete note, insert and delete bar, and the time signature. Chord symbols can be typed onto a note, moved to the neighbouring note with **Move left/right** or dragged onto another note, and removed. Everything is also reachable from the keyboard (arrows for pitch and selection, `1`–`5` for note values, `.`, `#`, `b`, `n`, `r`, `t`, `Enter`, `Delete`) with 50 steps of Undo/Redo (`Ctrl+Z` / `Ctrl+Shift+Z`).
   * **Chords & Lyrics** — every chord symbol and every lyric syllable in the score as two bar-numbered lists, for quick text-only fixes. Clearing a field removes that chord or syllable; `Am7/G`-style slash chords are supported.
   * **XML** — the raw MusicXML in a text box, validated before it replaces the working copy: a document that does not parse stays in the box with its error message instead of breaking the score. Saving with unparsable XML pending is refused rather than silently dropped.
+* **YouTube Play-Along in the Displayed Key**: A song can carry a YouTube link, played in a dock that stays put while the sheet scrolls or transposes. In the **Android app**, and on the web in **Chrome or Edge with the Songbook Key Shift extension**, the YouTube audio follows `KEY +/-`: it is pitch-shifted in real time to the key on screen (tempo unchanged), and a `♪ +3`-style badge in the dock shows it is active. Shifts take the shorter way round the octave (`KEY +7` plays 5 semitones down, which is the same key and sounds more natural).
+  * **Why the web needs an extension**: the player is a cross-origin YouTube iframe, and a web page cannot reach a cross-origin frame's audio; the IFrame API has no pitch control either. Both the Android shell and the extension run [youtube-pitch-frame.js](app/src/youtube-pitch-frame.js) inside the YouTube frame itself, where the `<video>` is same-origin. Without either (Firefox, Safari, Chrome without the extension), the audio stays in the original key and the dock says how to get it.
+  * **Getting the extension**: when the dock is open in desktop Chrome or Edge without the extension and the key is changed, the dock offers a **Get the extension** link to its store page. Once it is added it starts in the open tab by itself, with no reload, and from then on it runs on its own whenever the app plays a YouTube video. The store updates it automatically.
+  * **The extension** ([devops/chrome-extension/](devops/chrome-extension/)) is Manifest V3. Its content script runs in every YouTube embed (`youtube.com/embed/*`) but stays silent and changes nothing unless the embedding page is on the allowlist in [config.js](devops/chrome-extension/config.js) (the Firebase Hosting origins and `localhost`). Its service worker ([background.js](devops/chrome-extension/background.js)) only acts at install time: it starts the helper in the YouTube players of app tabs that are already open, which is what the `scripting` permission and the host permission for `songbookchordsandlyrics.web.app` are for. Publishing steps are in the Build Guide below.
+  * **How it sounds**: the shifter is a phase-locked phase vocoder (Laroche–Dolson) with ~85 ms frames, which keeps chords and bass in tune, plus onset alignment, which cuts most of the smearing a vocoder puts ahead of drum attacks. Audio is only routed through it after the first key change; from then on it adds roughly 0.2 s of delay, so in the expanded video view the picture runs slightly ahead of the sound. `node app/test/pitch-shifter.test.js` checks pitch accuracy, level, chords and attacks.
 * **Metronome**: Built-in visual/audio metronome supporting multiple time signatures (`2/4`, `3/4`, `4/4`, `6/8`) and tap/BPM controls.
 * **Auto-Scroll**: Hands-free scrolling powered by a smooth sub-pixel rendering engine. Autoscrolling speed is adjustable via an exponential 10-level controller, designed to perfectly match any performance tempo from extremely slow to very fast. Features scroll-syncing that preserves autoscroll speed after manual adjustments.
 * **Built-in Visual Song Editor**: A markup-based song editor directly in the app. Includes:
@@ -67,6 +72,8 @@ A single, highly portable, standalone application generated in the `outputs/` di
 
 ### 3. Android WebView Integration (`android/`)
 A native Android project configured to wrap the web assets locally in a WebView. Web assets are hosted in `android/app/src/main/assets/www` so the app works offline — apart from the Firebase SDKs, Google Fonts, and the OSMD script, which are still fetched over the network.
+
+The shell also injects `src/youtube-pitch-frame.js` into YouTube frames (`WebViewCompat.addDocumentStartJavaScript`, so it needs an Android System WebView that supports document-start scripts) to make the play-along audio follow the displayed key. Because the user's taps land in the app page rather than the YouTube frame, `mediaPlaybackRequiresUserGesture` is off so the frame's AudioContext can start. The page and the helper talk over `postMessage`; the protocol is documented at the top of the helper.
 
 ---
 
@@ -133,6 +140,24 @@ The output file [songbook.html](outputs/songbook.html) can be opened in any brow
    ./gradlew assembleRelease
    ```
 3. The resulting signed APK will be built at `android/app/build/outputs/apk/release/app-release.apk`.
+
+### 3. Chrome/Edge Key Shift Extension
+`firebase_deploy.bat` and `android_release_apk.bat` package the extension before they deploy, so the store zip always matches the app. To package it on its own:
+```bash
+python devops/tools/build_chrome_extension.py
+```
+This copies `app/src/youtube-pitch-frame.js` into the extension folder and writes `devops/output/songbook-key-shift-<version>.zip`, removing older zips. When anything in the package has changed since the last build, it raises the patch number of `version` in `manifest.json` (the stores refuse an upload that does not) and prints **NEW EXTENSION VERSION**. Commit `manifest.json` and `packaged-version.json` along with the change.
+
+**Publishing (one time):**
+1. Upload the zip in the [Chrome Web Store developer dashboard](https://chrome.google.com/webstore/devconsole) (one-time US$5 registration). **Unlisted** visibility keeps it out of search while the app's link still installs it. On the privacy form: no data is collected; `scripting` and the host permissions start the helper in app tabs that are open when the extension is installed. The single purpose: play the app's YouTube play-along in the key the song is displayed in. The privacy policy URL is `https://songbookchordsandlyrics.web.app/key-shift-privacy.html` ([app/key-shift-privacy.html](app/key-shift-privacy.html)); keep it in step with what the extension does.
+2. Once it is approved, paste its store address into `KEY_SHIFT_STORE_URLS.chrome` at the top of [youtube-player.js](app/src/youtube-player.js) and deploy. From then on the dock shows the **Get the extension** link.
+3. Optional: upload the same zip to [Edge Add-ons](https://partner.microsoft.com/dashboard/microsoftedge/) and put its address in `KEY_SHIFT_STORE_URLS.edge`. Without it, Edge users install from the Chrome Web Store after one extra "Allow extensions from other stores" click.
+
+**Each time the deploy prints NEW EXTENSION VERSION:** upload that zip to the same store item(s). After review, installed copies update by themselves; a tab that is already open keeps the previous version until it is reloaded.
+
+**Icon:** drawn as SVG in `devops/chrome-extension/icons/source/` (`icon.svg` for 32 px and up, a simplified `icon-16.svg` for 16 px). After editing either one, run `python devops/tools/render_extension_icons.py` to redraw the PNGs with headless Chrome or Edge. The 128 px icon doubles as the store icon.
+
+**Trying it locally:** open `chrome://extensions` (or `edge://extensions`), turn on **Developer mode**, choose **Load unpacked** and pick `devops/chrome-extension`. After changing the frame script, run the build again and press the reload button on the extension's card.
 
 ---
 

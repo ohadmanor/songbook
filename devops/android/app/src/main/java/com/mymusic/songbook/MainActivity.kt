@@ -13,6 +13,8 @@ import android.webkit.WebView
 import android.webkit.WebViewClient
 import androidx.webkit.WebViewAssetLoader
 import androidx.webkit.WebViewClientCompat
+import androidx.webkit.WebViewCompat
+import androidx.webkit.WebViewFeature
 import android.webkit.WebResourceRequest
 import android.webkit.WebResourceResponse
 import androidx.activity.ComponentActivity
@@ -20,6 +22,7 @@ import androidx.activity.OnBackPressedCallback
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.core.content.FileProvider
 import java.io.File
+import java.io.IOException
 import com.google.android.gms.auth.api.signin.GoogleSignIn
 import com.google.android.gms.auth.api.signin.GoogleSignInClient
 import com.google.android.gms.auth.api.signin.GoogleSignInOptions
@@ -29,6 +32,12 @@ class MainActivity : ComponentActivity() {
     private lateinit var webView: WebView
     private var filePathCallback: ValueCallback<Array<Uri>>? = null
     lateinit var googleSignInClient: GoogleSignInClient
+
+    // Whether the YouTube key-shift helper was injected; read by the page through
+    // AndroidApp.isYouTubePitchSupported() on the JavaBridge thread.
+    @Volatile
+    var youtubePitchSupported = false
+        private set
 
     // Enabled only while the WebView has history to pop; kept in step with the
     // page stack by doUpdateVisitedHistory below.
@@ -113,7 +122,13 @@ class MainActivity : ComponentActivity() {
             settings.allowUniversalAccessFromFileURLs = false
             settings.useWideViewPort = true
             settings.loadWithOverviewMode = true
-            
+            // The key-shift helper routes the YouTube audio through an AudioContext
+            // inside the YouTube frame. The user's taps land in the app page, not in
+            // that frame, so under the default gesture requirement the context would
+            // never be allowed to start. Playback in this WebView is only ever
+            // started from the app's own controls.
+            settings.mediaPlaybackRequiresUserGesture = false
+
             webViewClient = object : WebViewClientCompat() {
                 override fun shouldInterceptRequest(
                     view: WebView,
@@ -166,7 +181,36 @@ class MainActivity : ComponentActivity() {
         // handling in place at the first page.
         onBackPressedDispatcher.addCallback(this, webViewBackCallback)
 
+        installYouTubePitchBridge()
+
         webView.loadUrl("https://appassets.androidplatform.net/assets/www/index.html")
+    }
+
+    /**
+     * Makes the YouTube play-along audio follow the song's displayed key.
+     *
+     * The player is a cross-origin iframe, so the app page cannot reach its audio.
+     * This injects src/youtube-pitch-frame.js into the YouTube frame itself, where
+     * the <video> is same-origin and can be pitch-shifted through Web Audio. The
+     * page and the helper talk over postMessage; the helper's header comment
+     * documents the protocol. Must run before the first loadUrl.
+     */
+    private fun installYouTubePitchBridge() {
+        if (!WebViewFeature.isFeatureSupported(WebViewFeature.DOCUMENT_START_SCRIPT)) return
+        val script = try {
+            assets.open("www/src/youtube-pitch-frame.js").bufferedReader().use { it.readText() }
+        } catch (e: IOException) {
+            return
+        }
+        WebViewCompat.addDocumentStartJavaScript(webView, script, YOUTUBE_FRAME_ORIGINS)
+        youtubePitchSupported = true
+    }
+
+    companion object {
+        private val YOUTUBE_FRAME_ORIGINS = setOf(
+            "https://www.youtube.com",
+            "https://www.youtube-nocookie.com"
+        )
     }
 
     class WebAppInterface(private val activity: MainActivity) {
@@ -184,6 +228,9 @@ class MainActivity : ComponentActivity() {
                 activity.googleSignInClient.signOut()
             }
         }
+
+        @JavascriptInterface
+        fun isYouTubePitchSupported(): Boolean = activity.youtubePitchSupported
 
         @JavascriptInterface
         fun showToast(toast: String) {

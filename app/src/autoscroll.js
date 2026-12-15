@@ -3,6 +3,26 @@
  * Smooth sub-pixel auto-scroll engine and Screen Wake Lock management.
  */
 
+function updateScrollSpeedUI() {
+  if (el.scrollSpeedVal) {
+    el.scrollSpeedVal.textContent = state.scrollSpeed;
+  }
+  if (el.fullscreenScrollSpeedVal) {
+    el.fullscreenScrollSpeedVal.textContent = state.scrollSpeed;
+  }
+  const gigInlineVal = document.getElementById('gig-inline-speed-val');
+  if (gigInlineVal) {
+    gigInlineVal.textContent = state.scrollSpeed;
+  }
+}
+
+function changeScrollSpeed(delta) {
+  const nextSpeed = Math.max(1, Math.min(10, state.scrollSpeed + delta));
+  if (nextSpeed === state.scrollSpeed) return;
+  state.scrollSpeed = nextSpeed;
+  updateScrollSpeedUI();
+}
+
 function toggleAutoScroll() {
   state.isScrolling = !state.isScrolling;
 
