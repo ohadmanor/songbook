@@ -232,6 +232,7 @@ function renderActiveSong() {
         title: setlistSongItem.title !== undefined ? setlistSongItem.title : song.title,
         artist: setlistSongItem.artist !== undefined ? setlistSongItem.artist : song.artist,
         key: setlistSongItem.key !== undefined ? setlistSongItem.key : song.key,
+        bpm: setlistSongItem.bpm !== undefined ? setlistSongItem.bpm : song.bpm,
         isRTL: setlistSongItem.isRTL !== undefined ? setlistSongItem.isRTL : song.isRTL,
         rawText: setlistSongItem.rawText !== undefined ? setlistSongItem.rawText : song.rawText,
         youtubeUrl: setlistSongItem.youtubeUrl !== undefined ? setlistSongItem.youtubeUrl : song.youtubeUrl,

@@ -573,6 +573,7 @@ function bindEvents(db) {
     const title = el.formTitle.value.trim();
     const artist = el.formArtist.value.trim() || 'Unknown Artist';
     const key = el.formKey.value.trim();
+    const bpmRaw = el.formBpm ? el.formBpm.value.trim() : '';
     const isRTL = el.formRtl.checked;
     const youtubeUrl = el.formYoutubeUrl ? el.formYoutubeUrl.value.trim() : '';
     const rawText = getRawTextFromEditor();
@@ -580,6 +581,17 @@ function bindEvents(db) {
     if (!title || !rawText.trim()) {
       showToast("Title and lyrics content are required.");
       return;
+    }
+
+    let bpm = null;
+    if (bpmRaw !== '') {
+      const parsedBpm = Number(bpmRaw);
+      if (!Number.isInteger(parsedBpm) || parsedBpm < 40 || parsedBpm > 250) {
+        showToast("Please enter a whole-number BPM between 40 and 250, or leave it empty.");
+        if (el.formBpm) el.formBpm.focus();
+        return;
+      }
+      bpm = parsedBpm;
     }
 
     if (youtubeUrl && typeof parseYouTubeUrl === 'function' && !parseYouTubeUrl(youtubeUrl)) {
@@ -599,6 +611,11 @@ function bindEvents(db) {
         item.title = title;
         item.artist = artist;
         item.key = key;
+        if (bpm !== null) {
+          item.bpm = bpm;
+        } else {
+          delete item.bpm;
+        }
         item.isRTL = isRTL;
         item.youtubeUrl = youtubeUrl;
         item.rawText = rawText;
@@ -627,6 +644,11 @@ function bindEvents(db) {
     // onto the song, and rebuilding the object from the six form fields dropped
     // it every time the song was edited.
     const song = { ...(originalSong || {}), id, title, artist, key, isRTL, youtubeUrl, rawText };
+    if (bpm !== null) {
+      song.bpm = bpm;
+    } else {
+      delete song.bpm;
+    }
     if (filename) song.filename = filename;
 
     if (state.currentUser && !state.currentUser.isAnonymous && typeof dbFirestore !== 'undefined' && dbFirestore) {
@@ -1362,6 +1384,7 @@ function bindEvents(db) {
           el.formTitle.value = songData.title || "";
           el.formArtist.value = songData.artist || "";
           el.formKey.value = songData.key || "";
+          if (el.formBpm) el.formBpm.value = songData.bpm ? String(songData.bpm) : "";
           if (el.formRtl) el.formRtl.checked = !!songData.isRTL;
           el.formText.value = songData.rawText || "";
           if (songData.remarks && el.formRemarks) el.formRemarks.value = songData.remarks;

@@ -151,7 +151,7 @@
 
 .editor-meta-row {
   display: grid;
-  grid-template-columns: 2fr 1.5fr 110px auto;
+  grid-template-columns: 2fr 1.5fr 110px 90px auto;
   gap: 0.65rem;
   align-items: center;
   flex: 1;

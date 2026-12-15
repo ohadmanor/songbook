@@ -291,6 +291,7 @@ function openSongModal(song = null) {
   el.formTitle.value = '';
   el.formArtist.value = '';
   el.formKey.value = '';
+  if (el.formBpm) el.formBpm.value = '';
   el.formRtl.checked = false;
   if (el.formYoutubeUrl) el.formYoutubeUrl.value = '';
   el.formText.value = '';
@@ -330,6 +331,7 @@ function openSongModal(song = null) {
     el.formTitle.value = song.title || '';
     el.formArtist.value = (!song.artist || song.artist === 'Unknown Artist') ? '' : song.artist;
     el.formKey.value = song.key || '';
+    if (el.formBpm) el.formBpm.value = song.bpm ? String(song.bpm) : '';
     el.formRtl.checked = song.isRTL;
     if (el.formYoutubeUrl) el.formYoutubeUrl.value = song.youtubeUrl || '';
 

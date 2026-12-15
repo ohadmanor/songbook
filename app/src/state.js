@@ -173,6 +173,7 @@ const el = {
   formTitle: document.getElementById('form-title'),
   formArtist: document.getElementById('form-artist'),
   formKey: document.getElementById('form-key'),
+  formBpm: document.getElementById('form-bpm'),
   formRtl: document.getElementById('form-rtl'),
   formYoutubeUrl: document.getElementById('form-youtube-url'),
   youtubeUrlStatus: document.getElementById('youtube-url-status'),
