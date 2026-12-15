@@ -568,6 +568,68 @@ function bindEvents(db) {
     });
   }
 
+  // Persist a song record to Firestore (signed-in) or IndexedDB + local dev server.
+  const persistSong = async (song) => {
+    if (state.currentUser && !state.currentUser.isAnonymous && typeof dbFirestore !== 'undefined' && dbFirestore) {
+      song.ownerId = song.ownerId || state.currentUser.uid;
+      try {
+        await dbFirestore.collection('songs').doc(song.id).set(song);
+        return { ok: true, mode: 'cloud' };
+      } catch (err) {
+        console.error(err);
+        return { ok: false, reason: 'cloud-error' };
+      }
+    }
+
+    const isLocalOrDev = location.hostname === 'localhost' || location.hostname === '127.0.0.1' || location.protocol === 'file:' || location.hostname === 'appassets.androidplatform.net';
+    if (!isLocalOrDev) {
+      return { ok: false, reason: 'guest' };
+    }
+
+    let deletedSongIds = [];
+    try {
+      deletedSongIds = JSON.parse(localStorage.getItem('deletedSongIds') || '[]');
+    } catch (e) {}
+    if (deletedSongIds.includes(song.id)) {
+      deletedSongIds = deletedSongIds.filter(x => x !== song.id);
+      localStorage.setItem('deletedSongIds', JSON.stringify(deletedSongIds));
+    }
+
+    if (db) {
+      try {
+        await dbPutSong(db, song);
+      } catch (e) {
+        console.error("Failed to save to IndexedDB:", e);
+      }
+    }
+
+    let diskSynced = true;
+    if (location.hostname === 'localhost' || location.hostname === '127.0.0.1') {
+      try {
+        const response = await fetch('/api/save-song', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(song)
+        });
+        if (!response.ok) throw new Error("Server save failed");
+      } catch (err) {
+        console.error("Local sync save failed:", err);
+        diskSynced = false;
+      }
+    }
+
+    const idx = state.songs.findIndex(s => s.id === song.id);
+    if (idx !== -1) {
+      state.songs[idx] = song;
+    } else {
+      state.songs.push(song);
+    }
+    state.filteredSongs = [...state.songs];
+    sortSongs();
+
+    return { ok: true, mode: 'local', diskSynced };
+  };
+
   // Save Song Button
   el.saveSongBtn.addEventListener('click', async () => {
     const title = el.formTitle.value.trim();
@@ -653,75 +715,37 @@ function bindEvents(db) {
 
     if (state.currentUser && !state.currentUser.isAnonymous && typeof dbFirestore !== 'undefined' && dbFirestore) {
       song.ownerId = originalSong ? (originalSong.ownerId || state.currentUser.uid) : state.currentUser.uid;
-      try {
-        await dbFirestore.collection('songs').doc(id).set(song);
-        showToast("Song saved to cloud.");
-        closeSongModal();
-      } catch (err) {
-        console.error(err);
+    }
+
+    const result = await persistSong(song);
+    if (!result.ok) {
+      if (result.reason === 'cloud-error') {
         showToast("Failed to save to cloud.");
-      }
-    } else {
-      const isLocalOrDev = location.hostname === 'localhost' || location.hostname === '127.0.0.1' || location.protocol === 'file:' || location.hostname === 'appassets.androidplatform.net';
-      if (isLocalOrDev) {
-        // Remove from deletedSongIds in localStorage (if it was there)
-        let deletedSongIds = [];
-        try {
-          deletedSongIds = JSON.parse(localStorage.getItem('deletedSongIds') || '[]');
-        } catch (e) {}
-        if (deletedSongIds.includes(id)) {
-          deletedSongIds = deletedSongIds.filter(x => x !== id);
-          localStorage.setItem('deletedSongIds', JSON.stringify(deletedSongIds));
-        }
-
-        // Save to IndexedDB
-        if (db) {
-          try {
-            await dbPutSong(db, song);
-          } catch (e) {
-            console.error("Failed to save to IndexedDB:", e);
-          }
-        }
-
-        // If running on local dev server, call save-song API
-        if (location.hostname === 'localhost' || location.hostname === '127.0.0.1') {
-          try {
-            const response = await fetch('/api/save-song', {
-              method: 'POST',
-              headers: { 'Content-Type': 'application/json' },
-              body: JSON.stringify(song)
-            });
-            if (!response.ok) throw new Error("Server save failed");
-            showToast("Song saved locally & synced with disk.");
-          } catch (err) {
-            console.error("Local sync save failed:", err);
-            showToast("Song saved locally (disk sync failed).");
-          }
-        } else {
-          showToast("Song saved locally.");
-        }
-
-        // Update local state and refresh UI immediately
-        const idx = state.songs.findIndex(s => s.id === id);
-        if (idx !== -1) {
-          state.songs[idx] = song;
-        } else {
-          state.songs.push(song);
-        }
-        state.filteredSongs = [...state.songs];
-        sortSongs();
-
-        state.currentSongId = id;
-        localStorage.setItem('lastViewedSongId', id);
-
-        renderSidebar();
-        renderSongList();
-        renderActiveSong();
-        closeSongModal();
       } else {
         showToast("Guests cannot save songs.");
       }
+      return;
     }
+
+    if (result.mode === 'cloud') {
+      showToast("Song saved to cloud.");
+      closeSongModal();
+      return;
+    }
+
+    if (location.hostname === 'localhost' || location.hostname === '127.0.0.1') {
+      showToast(result.diskSynced ? "Song saved locally & synced with disk." : "Song saved locally (disk sync failed).");
+    } else {
+      showToast("Song saved locally.");
+    }
+
+    state.currentSongId = id;
+    localStorage.setItem('lastViewedSongId', id);
+
+    renderSidebar();
+    renderSongList();
+    renderActiveSong();
+    closeSongModal();
   });
 
 
@@ -1371,6 +1395,23 @@ function bindEvents(db) {
     });
   }
 
+  // Normalize a key string (e.g. "F# minor", "Bb major") to match <select id="form-key"> options.
+  const normalizeKeyForSelect = (rawKey) => {
+    if (!rawKey || typeof rawKey !== 'string') return '';
+    let key = rawKey.trim()
+      .replace(/\s+(minor|min)\b/i, 'm')
+      .replace(/\s+(major|maj)\b/i, '');
+    const flatToSharp = { Db: 'C#', Eb: 'D#', Gb: 'F#', Ab: 'G#', Bb: 'A#' };
+    const match = key.match(/^([A-G]b)(m?)$/);
+    if (match && flatToSharp[match[1]]) {
+      key = flatToSharp[match[1]] + match[2];
+    }
+    if (el.formKey && Array.from(el.formKey.options).some(opt => opt.value === key)) {
+      return key;
+    }
+    return '';
+  };
+
   // JSON Import listener
   if (el.formImportJson) {
     el.formImportJson.addEventListener('change', async (e) => {
@@ -1381,12 +1422,25 @@ function bindEvents(db) {
       reader.onload = (evt) => {
         try {
           const songData = JSON.parse(evt.target.result);
-          el.formTitle.value = songData.title || "";
+          const title = songData.title || "";
+          const rawText = songData.rawText ?? songData.text ?? "";
+          if (el.editSongId && !el.editSongId.value && songData.id) {
+            el.editSongId.value = songData.id;
+          }
+          el.formTitle.value = title;
           el.formArtist.value = songData.artist || "";
-          el.formKey.value = songData.key || "";
-          if (el.formBpm) el.formBpm.value = songData.bpm ? String(songData.bpm) : "";
-          if (el.formRtl) el.formRtl.checked = !!songData.isRTL;
-          el.formText.value = songData.rawText || "";
+          el.formKey.value = normalizeKeyForSelect(songData.key);
+          if (el.formBpm) {
+            const parsedBpm = Number(songData.bpm);
+            el.formBpm.value = Number.isFinite(parsedBpm) && parsedBpm > 0 ? String(Math.round(parsedBpm)) : "";
+          }
+          if (el.formRtl) {
+            el.formRtl.checked = songData.isRTL !== undefined
+              ? !!songData.isRTL
+              : /[\u0590-\u05FF\u0600-\u06FF]/.test(rawText) || /[\u0590-\u05FF\u0600-\u06FF]/.test(title);
+          }
+          el.formText.value = rawText;
+          if (songData.youtubeUrl && el.formYoutubeUrl) el.formYoutubeUrl.value = songData.youtubeUrl;
           if (songData.remarks && el.formRemarks) el.formRemarks.value = songData.remarks;
           
           updateFormTextDirection();
@@ -1854,18 +1908,71 @@ function bindEvents(db) {
         try {
           const imported = JSON.parse(evt.target.result);
 
-          // Verify that it represents a single setlist structure (name and songs array)
+          // Support importing either a setlist JSON or a song / song-list JSON.
+          const isSongItem = (item) =>
+            item && typeof item === 'object' && typeof item.title === 'string' &&
+            (typeof item.rawText === 'string' || typeof item.text === 'string');
+
           let setlistItem = null;
           if (Array.isArray(imported)) {
-            if (imported.length > 0) {
+            if (imported.length > 0 && imported[0] && imported[0].name && Array.isArray(imported[0].songs)) {
               setlistItem = imported[0];
             }
-          } else if (imported && typeof imported === 'object') {
+          } else if (imported && typeof imported === 'object' && imported.name && Array.isArray(imported.songs)) {
             setlistItem = imported;
           }
 
-          if (!setlistItem || !setlistItem.name || !Array.isArray(setlistItem.songs)) {
-            showToast("No valid setlist found in file.");
+          if (!setlistItem) {
+            const songItems = Array.isArray(imported) ? imported.filter(isSongItem) : (isSongItem(imported) ? [imported] : []);
+            if (songItems.length > 0) {
+              let importedCount = 0;
+              let lastSong = null;
+              for (const item of songItems) {
+                const title = item.title || 'Untitled';
+                const rawText = item.rawText ?? item.text ?? '';
+                const id = item.id || ('custom_' + Date.now() + '_' + Math.floor(Math.random() * 1000));
+                const key = normalizeKeyForSelect(item.key) || (typeof item.key === 'string' ? item.key.trim() : '');
+                const parsedBpm = Number(item.bpm);
+                const isRTL = item.isRTL !== undefined
+                  ? !!item.isRTL
+                  : /[\u0590-\u05FF\u0600-\u06FF]/.test(rawText) || /[\u0590-\u05FF\u0600-\u06FF]/.test(title);
+                const song = {
+                  ...item,
+                  id,
+                  title,
+                  artist: item.artist || '',
+                  key,
+                  isRTL,
+                  rawText
+                };
+                if (Number.isFinite(parsedBpm) && parsedBpm > 0) {
+                  song.bpm = Math.round(parsedBpm);
+                } else {
+                  delete song.bpm;
+                }
+                const result = await persistSong(song);
+                if (!result.ok) {
+                  showToast(result.reason === 'cloud-error' ? "Failed to save song to cloud." : "Guests cannot save songs.");
+                  el.setlistsImportFile.value = '';
+                  return;
+                }
+                importedCount++;
+                lastSong = song;
+              }
+              if (lastSong) {
+                state.currentSongId = lastSong.id;
+                localStorage.setItem('lastViewedSongId', lastSong.id);
+                state.activeTab = 'songs';
+                renderSidebar();
+                renderSongList();
+                renderActiveSong();
+                showToast(importedCount === 1 ? `Imported song "${lastSong.title}".` : `Imported ${importedCount} songs.`);
+              }
+              el.setlistsImportFile.value = '';
+              return;
+            }
+
+            showToast("No valid setlist or song found in file.");
             el.setlistsImportFile.value = '';
             return;
           }

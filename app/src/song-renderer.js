@@ -160,6 +160,10 @@ function buildSongBodyFromRawText(rawText, options = {}) {
         transpose: transpose,
         exportName: exportTitle ? `${exportTitle} - score ${++scoreCount}` : null
       });
+    } else if (block.type === 'spacer') {
+      const spacer = document.createElement('div');
+      spacer.className = 'song-spacer';
+      body.appendChild(spacer);
     } else if (block.type === 'paragraph') {
       const p = document.createElement('div');
       p.className = 'song-paragraph';

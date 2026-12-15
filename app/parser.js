@@ -131,12 +131,24 @@ function parseSongText(rawText) {
   const lines = rawText.split(/\r?\n/);
   const blocks = [];
   let currentParagraph = null;
+  let emptyLineCount = 0;
   
   const commitParagraph = () => {
     if (currentParagraph && currentParagraph.lines.length > 0) {
       blocks.push(currentParagraph);
       currentParagraph = null;
     }
+  };
+
+  // Emit one spacer block per extra blank line (beyond the single blank line
+  // already represented by paragraph/header margins), ignoring leading blanks.
+  const flushExtraEmptyLines = () => {
+    if (blocks.length > 0 && emptyLineCount > 1) {
+      for (let s = 1; s < emptyLineCount; s++) {
+        blocks.push({ type: 'spacer' });
+      }
+    }
+    emptyLineCount = 0;
   };
   
   for (let i = 0; i < lines.length; i++) {
@@ -145,8 +157,11 @@ function parseSongText(rawText) {
     const trimmed = line.trim();
     
     if (trimmed === '') {
-      // Empty line signals end of current paragraph
+      // Empty line signals end of current paragraph; count consecutive blanks
       commitParagraph();
+      if (blocks.length > 0) {
+        emptyLineCount++;
+      }
       continue;
     }
     
@@ -157,6 +172,7 @@ function parseSongText(rawText) {
     
     if (isMusicXmlLine(trimmed)) {
       commitParagraph();
+      flushExtraEmptyLines();
       // Match each token against its own closing bracket. Slicing a fixed 10
       // chars off the front and one off the back assumed the token owned the
       // whole line, so a second token on the same line -- or any trailing text --
@@ -174,6 +190,7 @@ function parseSongText(rawText) {
     
     if (isHeaderLine(line)) {
       commitParagraph();
+      flushExtraEmptyLines();
       blocks.push({
         type: 'header',
         text: trimmed.replace(/[\[\]]/g, '') // strip brackets for rendering
@@ -183,6 +200,7 @@ function parseSongText(rawText) {
     
     // If not in a paragraph, create one
     if (!currentParagraph) {
+      flushExtraEmptyLines();
       currentParagraph = {
         type: 'paragraph',
         lines: []

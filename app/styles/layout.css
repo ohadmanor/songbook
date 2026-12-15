@@ -370,6 +370,10 @@
   margin-bottom: 1.8rem;
 }
 
+.song-spacer {
+  height: 1.4em;
+}
+
 /* Rendered MusicXML score (OpenSheetMusicDisplay).
    OSMD draws the staff in black, so the container keeps a light ground of its own
    rather than inheriting the page background - otherwise the score disappears
