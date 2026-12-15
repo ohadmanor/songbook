@@ -52,6 +52,7 @@ let state = {
   hoveredChordElement: null,
 
   setlists: [],
+  knownUsers: [],
   activeTab: 'songs',
   activeSetlistId: null,
   activeSetlistSongIndex: null,
@@ -224,7 +225,7 @@ const userAvatar = document.getElementById('user-avatar');
 const shareSongGroup = document.getElementById('share-song-group');
 const formShare = document.getElementById('form-share');
 const shareSetlistGroup = document.getElementById('share-setlist-group');
-const setlistShareCheckbox = document.getElementById('setlist-share-checkbox');
+const setlistShareBtn = document.getElementById('setlist-share-btn');
 
 let scrollAnimationId = null;
 let lastScrollTime = 0;

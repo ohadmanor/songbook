@@ -60,12 +60,8 @@
         <div style="display: flex; align-items: center; justify-content: space-between; gap: 0.3rem;">
           <button class="btn" id="setlist-back-btn" style="flex: none; padding: 4px 6px; font-size: 0.75rem;">← Back</button>
           <input type="text" id="setlist-name-input" class="form-control" style="font-weight: bold; font-size: 0.9rem; flex: 1; padding: 4px 6px;" placeholder="Setlist Name">
-          <div id="share-setlist-group" style="display: none; align-items: center; gap: 0.3rem; margin-right: 0.3rem;" title="Publicly Share Setlist">
-            <span style="font-size: 0.7rem; color: var(--text-secondary); font-weight: bold;">Public:</span>
-            <label class="toggle-switch" style="transform: scale(0.85); margin-bottom: 0;">
-              <input type="checkbox" id="setlist-share-checkbox">
-              <span class="toggle-slider"></span>
-            </label>
+          <div id="share-setlist-group" style="display: none; align-items: center; margin-right: 0.1rem;">
+            <button class="btn" id="setlist-share-btn" style="flex: none; padding: 4px 8px; font-size: 0.75rem; display: flex; align-items: center; gap: 0.25rem;" title="Share Setlist">Share</button>
           </div>
           <button class="btn" id="setlist-import-btn" style="flex: none; padding: 4px 6px; font-size: 0.75rem;" title="Import Setlist from JSON">Imp</button>
           <button class="btn" id="setlist-export-btn" style="flex: none; padding: 4px 6px; font-size: 0.75rem;" title="Export Setlist to JSON">Exp</button>
@@ -645,17 +641,69 @@
           <label>Setlist Name</label>
           <input type="text" id="new-setlist-name" class="form-control" placeholder="e.g. Sunday Gig">
         </div>
-        <div class="form-group" id="new-setlist-share-group" style="display: none; align-items: center; gap: 0.5rem;">
-          <label class="toggle-switch" style="margin-bottom: 0;">
-            <input type="checkbox" id="new-setlist-share-checkbox">
-            <span class="toggle-slider"></span>
-          </label>
-          <label for="new-setlist-share-checkbox" style="margin: 0; cursor: pointer; font-size: 0.9rem; font-weight: bold;">Share Publicly</label>
+        <div class="form-group" id="new-setlist-share-group" style="display: none; flex-direction: column; gap: 0.5rem;">
+          <label>Sharing</label>
+          <div class="share-mode-options">
+            <label class="share-mode-option">
+              <input type="radio" name="new-setlist-share-mode" value="private" checked>
+              <span>Private</span>
+            </label>
+            <label class="share-mode-option">
+              <input type="radio" name="new-setlist-share-mode" value="specific">
+              <span>Specific Users</span>
+            </label>
+            <label class="share-mode-option">
+              <input type="radio" name="new-setlist-share-mode" value="public">
+              <span>All Users</span>
+            </label>
+          </div>
+          <div id="new-setlist-users-section" style="display: none; flex-direction: column; gap: 0.4rem;">
+            <input type="text" id="new-setlist-user-search" class="form-control" placeholder="Search users by name or email..." style="padding: 0.45rem 0.65rem; font-size: 0.85rem;">
+            <div id="new-setlist-users-list" class="share-users-list"></div>
+          </div>
         </div>
       </div>
       <div class="modal-footer">
         <button class="btn" id="cancel-new-setlist-modal-btn">Cancel</button>
         <button class="btn primary" id="create-new-setlist-btn">Create</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Share Setlist Modal -->
+  <div class="modal-overlay" id="share-setlist-modal">
+    <div class="modal-content" style="max-width: 440px;">
+      <div class="modal-header">
+        <div>
+          <h2 style="font-size: 1.1rem; margin: 0;">Share Setlist</h2>
+          <div id="share-setlist-subtitle" style="font-size: 0.8rem; color: var(--text-secondary); margin-top: 0.2rem;"></div>
+        </div>
+        <button class="btn" id="close-share-setlist-modal-btn" style="flex: none; border: none; padding: 4px 8px; font-size: 1.2rem; cursor: pointer;" aria-label="Close">×</button>
+      </div>
+      <div class="modal-body" style="display: flex; flex-direction: column; gap: 0.85rem;">
+        <div class="share-mode-options">
+          <label class="share-mode-option">
+            <input type="radio" name="share-setlist-mode" value="private">
+            <span>Private</span>
+          </label>
+          <label class="share-mode-option">
+            <input type="radio" name="share-setlist-mode" value="specific">
+            <span>Specific Users</span>
+          </label>
+          <label class="share-mode-option">
+            <input type="radio" name="share-setlist-mode" value="public">
+            <span>All Users</span>
+          </label>
+        </div>
+        <div id="share-setlist-mode-hint" style="font-size: 0.8rem; color: var(--text-secondary);"></div>
+        <div id="share-setlist-users-section" style="display: none; flex-direction: column; gap: 0.5rem;">
+          <input type="text" id="share-setlist-user-search" class="form-control" placeholder="Search users by name or email..." style="padding: 0.45rem 0.65rem; font-size: 0.85rem;">
+          <div id="share-setlist-users-list" class="share-users-list"></div>
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button class="btn" id="cancel-share-setlist-modal-btn">Cancel</button>
+        <button class="btn primary" id="save-share-setlist-btn">Save</button>
       </div>
     </div>
   </div>

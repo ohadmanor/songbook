@@ -1447,25 +1447,52 @@ function bindEvents(db) {
     });
   }
 
+  let newSetlistSelectedUids = new Set();
+
   if (el.newSetlistBtn) {
     el.newSetlistBtn.addEventListener('click', () => {
       const modal = document.getElementById('new-setlist-modal');
       const shareGroup = document.getElementById('new-setlist-share-group');
       const nameInput = document.getElementById('new-setlist-name');
-      const shareCheckbox = document.getElementById('new-setlist-share-checkbox');
+      const usersSection = document.getElementById('new-setlist-users-section');
+      const userSearch = document.getElementById('new-setlist-user-search');
+      const usersList = document.getElementById('new-setlist-users-list');
 
+      newSetlistSelectedUids = new Set();
       if (nameInput) nameInput.value = '';
+      if (userSearch) userSearch.value = '';
+      if (usersSection) usersSection.style.display = 'none';
+
+      const radios = document.querySelectorAll('input[name="new-setlist-share-mode"]');
+      radios.forEach(r => { r.checked = r.value === 'private'; });
+
       if (state.currentUser && !state.currentUser.isAnonymous) {
         if (shareGroup) shareGroup.style.display = 'flex';
-        if (shareCheckbox) shareCheckbox.checked = false;
+        if (usersList) renderUserPickerList(usersList, '', newSetlistSelectedUids);
       } else {
         if (shareGroup) shareGroup.style.display = 'none';
-        if (shareCheckbox) shareCheckbox.checked = false;
       }
       if (modal) {
         modal.classList.add('active');
         if (nameInput) nameInput.focus();
       }
+    });
+  }
+
+  document.querySelectorAll('input[name="new-setlist-share-mode"]').forEach(radio => {
+    radio.addEventListener('change', (e) => {
+      const usersSection = document.getElementById('new-setlist-users-section');
+      if (usersSection) {
+        usersSection.style.display = e.target.value === 'specific' ? 'flex' : 'none';
+      }
+    });
+  });
+
+  const newSetlistUserSearch = document.getElementById('new-setlist-user-search');
+  if (newSetlistUserSearch) {
+    newSetlistUserSearch.addEventListener('input', (e) => {
+      const usersList = document.getElementById('new-setlist-users-list');
+      renderUserPickerList(usersList, e.target.value, newSetlistSelectedUids);
     });
   }
 
@@ -1484,15 +1511,22 @@ function bindEvents(db) {
   if (createBtn) {
     createBtn.addEventListener('click', async () => {
       const nameInput = document.getElementById('new-setlist-name');
-      const shareCheckbox = document.getElementById('new-setlist-share-checkbox');
+      const checkedRadio = document.querySelector('input[name="new-setlist-share-mode"]:checked');
+      const shareMode = checkedRadio ? checkedRadio.value : 'private';
       const name = nameInput ? nameInput.value.trim() : '';
       if (!name) return;
+
+      if (shareMode === 'specific' && newSetlistSelectedUids.size === 0) {
+        showToast('Select at least one user, or choose Private.');
+        return;
+      }
 
       const newSetlist = {
         id: 'setlist_' + Date.now(),
         name: name,
         songs: [],
-        isShared: shareCheckbox ? shareCheckbox.checked : false
+        isShared: shareMode === 'public',
+        sharedWith: shareMode === 'specific' ? Array.from(newSetlistSelectedUids) : []
       };
 
       try {
@@ -1575,7 +1609,8 @@ function bindEvents(db) {
         id: 'setlist_' + Date.now(),
         name: `Jam Session - ${dateStr}`,
         songs: selected,
-        isShared: false
+        isShared: false,
+        sharedWith: []
       };
 
       try {
@@ -1628,19 +1663,36 @@ function bindEvents(db) {
     });
   }
 
-  if (setlistShareCheckbox) {
-    setlistShareCheckbox.addEventListener('change', async (e) => {
-      const setlist = state.setlists.find(s => s.id === state.activeSetlistId);
-      if (setlist) {
-        setlist.isShared = e.target.checked;
-        try {
-          await dbPutSetlist(db, setlist);
-        } catch (err) {
-          console.error(err);
-        }
+  if (setlistShareBtn) {
+    setlistShareBtn.addEventListener('click', () => {
+      if (state.activeSetlistId) {
+        openShareSetlistModal(state.activeSetlistId);
       }
     });
   }
+
+  document.querySelectorAll('input[name="share-setlist-mode"]').forEach(radio => {
+    radio.addEventListener('change', (e) => {
+      updateShareModalModeUI(e.target.value);
+    });
+  });
+
+  const shareSetlistUserSearch = document.getElementById('share-setlist-user-search');
+  if (shareSetlistUserSearch) {
+    shareSetlistUserSearch.addEventListener('input', (e) => {
+      const usersList = document.getElementById('share-setlist-users-list');
+      renderUserPickerList(usersList, e.target.value, shareModalSelectedUids);
+    });
+  }
+
+  const closeShareSetlistBtn = document.getElementById('close-share-setlist-modal-btn');
+  if (closeShareSetlistBtn) closeShareSetlistBtn.addEventListener('click', closeShareSetlistModal);
+
+  const cancelShareSetlistBtn = document.getElementById('cancel-share-setlist-modal-btn');
+  if (cancelShareSetlistBtn) cancelShareSetlistBtn.addEventListener('click', closeShareSetlistModal);
+
+  const saveShareSetlistBtn = document.getElementById('save-share-setlist-btn');
+  if (saveShareSetlistBtn) saveShareSetlistBtn.addEventListener('click', saveShareSetlistModal);
 
   if (el.setlistDeleteBtn) {
     el.setlistDeleteBtn.addEventListener('click', async () => {
@@ -1807,6 +1859,8 @@ function bindEvents(db) {
             // could not rename, reorder or delete their own copy. Dropping it lets
             // dbPutSetlist stamp the current user as the owner.
             delete newSetlist.ownerId;
+            newSetlist.isShared = false;
+            newSetlist.sharedWith = [];
 
             // Check for name collision
             let baseName = newSetlist.name;

@@ -6,6 +6,7 @@
 let unsubscribeSongs = null;
 let unsubscribeSetlists = null;
 let unsubscribeFavorites = null;
+let unsubscribeUsers = null;
 
 function initAuthAndSync() {
   if (typeof firebase !== 'undefined') {
@@ -26,6 +27,15 @@ function initAuthAndSync() {
             if (el.dashboardJammingBtn) el.dashboardJammingBtn.style.display = 'flex';
             if (el.exportDbBtn) el.exportDbBtn.style.display = '';
             if (el.restoreBackupBtn) el.restoreBackupBtn.style.display = '';
+            if (dbFirestore) {
+              dbFirestore.collection('user_profiles').doc(user.uid).set({
+                uid: user.uid,
+                displayName: user.displayName || '',
+                email: user.email || '',
+                photoURL: user.photoURL || '',
+                lastLoginAt: firebase.firestore.FieldValue.serverTimestamp()
+              }, { merge: true }).catch(err => console.warn("Failed to update user profile:", err));
+            }
           } else {
             userInfo.style.display = 'none';
             loginBtn.style.display = 'flex';
@@ -156,9 +166,11 @@ function startRealtimeSync() {
   });
 
   if (unsubscribeSetlists) unsubscribeSetlists();
+  if (unsubscribeUsers) unsubscribeUsers();
 
   if (state.currentUser.isAnonymous) {
     state.favorites = [];
+    state.knownUsers = [];
     dbGetAllSetlists(db).then(setlists => {
       state.setlists = setlists || [];
       renderToolbarSetlistSelect();
@@ -172,15 +184,37 @@ function startRealtimeSync() {
       renderSongList();
     }, (err) => console.error("Favorites sync error:", err));
 
+    unsubscribeUsers = dbFirestore.collection('user_profiles').onSnapshot(snap => {
+      const users = [];
+      snap.forEach(doc => {
+        const data = doc.data();
+        if (data && data.uid) users.push(data);
+      });
+      users.sort((a, b) => {
+        const nameA = (a.displayName || a.email || '').toLowerCase();
+        const nameB = (b.displayName || b.email || '').toLowerCase();
+        return nameA.localeCompare(nameB);
+      });
+      state.knownUsers = users;
+      const shareModal = document.getElementById('share-setlist-modal');
+      if (shareModal && shareModal.classList.contains('active') && typeof renderUserPickerList === 'function') {
+        const usersList = document.getElementById('share-setlist-users-list');
+        const searchInput = document.getElementById('share-setlist-user-search');
+        renderUserPickerList(usersList, searchInput ? searchInput.value : '', shareModalSelectedUids);
+      }
+    }, (err) => console.error("User profiles sync error:", err));
+
     const setlistsRef = dbFirestore.collection('setlists');
 
     let ownedSetlists = [];
     let sharedSetlists = [];
+    let sharedWithMeSetlists = [];
 
     const updateState = () => {
       const map = new Map();
       ownedSetlists.forEach(s => map.set(s.id, s));
       sharedSetlists.forEach(s => map.set(s.id, s));
+      sharedWithMeSetlists.forEach(s => map.set(s.id, s));
       state.setlists = Array.from(map.values());
       renderToolbarSetlistSelect();
       renderSidebar();
@@ -198,9 +232,16 @@ function startRealtimeSync() {
       updateState();
     }, (err) => console.error("Shared setlists sync error:", err));
 
+    const unsubSharedWithMe = setlistsRef.where('sharedWith', 'array-contains', uid).onSnapshot((snap) => {
+      sharedWithMeSetlists = [];
+      snap.forEach(doc => sharedWithMeSetlists.push(doc.data()));
+      updateState();
+    }, (err) => console.error("Shared-with-me setlists sync error:", err));
+
     unsubscribeSetlists = () => {
       unsubOwned();
       unsubShared();
+      unsubSharedWithMe();
     };
   }
 }

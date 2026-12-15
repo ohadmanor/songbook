@@ -18,6 +18,212 @@ function canEditSetlist(setlist) {
   return !setlist.ownerId;
 }
 
+function isSetlistOwner(setlist) {
+  return Boolean(state.currentUser && !state.currentUser.isAnonymous && setlist && setlist.ownerId === state.currentUser.uid);
+}
+
+function getSetlistShareMode(setlist) {
+  if (!setlist) return 'private';
+  if (setlist.isShared) return 'public';
+  if (Array.isArray(setlist.sharedWith) && setlist.sharedWith.length > 0) return 'specific';
+  return 'private';
+}
+
+function isSetlistShared(setlist) {
+  return getSetlistShareMode(setlist) !== 'private';
+}
+
+function getSetlistShareIconSvg(mode) {
+  if (mode === 'public') {
+    return `
+      <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+        <circle cx="12" cy="12" r="10"></circle>
+        <line x1="2" y1="12" x2="22" y2="12"></line>
+        <path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"></path>
+      </svg>
+    `;
+  }
+  if (mode === 'specific') {
+    return `
+      <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"></path>
+        <circle cx="9" cy="7" r="4"></circle>
+        <path d="M23 21v-2a4 4 0 0 0-3-3.87"></path>
+        <path d="M16 3.13a4 4 0 0 1 0 7.75"></path>
+      </svg>
+    `;
+  }
+  return `
+    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+      <rect x="3" y="11" width="18" height="11" rx="2" ry="2"></rect>
+      <path d="M7 11V7a5 5 0 0 1 10 0v4"></path>
+    </svg>
+  `;
+}
+
+function getSetlistShareTitle(setlist, isOwner) {
+  if (!isOwner) return 'Shared with you';
+  const mode = getSetlistShareMode(setlist);
+  if (mode === 'public') return 'Public (All Users) - Click to manage sharing';
+  if (mode === 'specific') {
+    const n = setlist.sharedWith.length;
+    return `Shared with ${n} user${n === 1 ? '' : 's'} - Click to manage sharing`;
+  }
+  return 'Private - Click to manage sharing';
+}
+
+function renderUserPickerList(listEl, query, selectedUids) {
+  if (!listEl) return;
+  const currentUid = state.currentUser ? state.currentUser.uid : null;
+  const normalizedQuery = (query || '').trim().toLowerCase();
+
+  const candidates = (state.knownUsers || []).filter(u => {
+    if (!u || !u.uid || u.uid === currentUid) return false;
+    if (!normalizedQuery) return true;
+    const name = (u.displayName || '').toLowerCase();
+    const email = (u.email || '').toLowerCase();
+    return name.includes(normalizedQuery) || email.includes(normalizedQuery);
+  });
+
+  listEl.innerHTML = '';
+
+  if (candidates.length === 0) {
+    const emptyMsg = (state.knownUsers || []).filter(u => u && u.uid !== currentUid).length === 0
+      ? 'No other logged-in users found yet. Users appear here after they sign in to the app.'
+      : 'No users match your search.';
+    listEl.innerHTML = `<div style="padding: 0.75rem; text-align: center; font-size: 0.8rem; color: var(--text-secondary);">${emptyMsg}</div>`;
+    return;
+  }
+
+  candidates.forEach(user => {
+    const label = document.createElement('label');
+    label.className = 'share-user-item';
+
+    const checkbox = document.createElement('input');
+    checkbox.type = 'checkbox';
+    checkbox.value = user.uid;
+    checkbox.checked = selectedUids.has(user.uid);
+    checkbox.addEventListener('change', () => {
+      if (checkbox.checked) {
+        selectedUids.add(user.uid);
+      } else {
+        selectedUids.delete(user.uid);
+      }
+    });
+
+    const displayName = user.displayName || user.email || 'User';
+    const initial = displayName.charAt(0).toUpperCase();
+    const avatarHtml = user.photoURL
+      ? `<img class="share-user-avatar" src="${escapeHTML(user.photoURL)}" alt="">`
+      : `<div class="share-user-avatar">${escapeHTML(initial)}</div>`;
+
+    const infoDiv = document.createElement('div');
+    infoDiv.className = 'share-user-info';
+    infoDiv.innerHTML = `
+      <span class="share-user-name">${escapeHTML(displayName)}</span>
+      ${user.email ? `<span class="share-user-email">${escapeHTML(user.email)}</span>` : ''}
+    `;
+
+    label.appendChild(checkbox);
+    label.insertAdjacentHTML('beforeend', avatarHtml);
+    label.appendChild(infoDiv);
+    listEl.appendChild(label);
+  });
+}
+
+let shareModalSetlistId = null;
+let shareModalSelectedUids = new Set();
+
+function updateShareModalModeUI(mode) {
+  const hintEl = document.getElementById('share-setlist-mode-hint');
+  const usersSection = document.getElementById('share-setlist-users-section');
+  if (hintEl) {
+    if (mode === 'private') {
+      hintEl.textContent = 'Only you can view and edit this setlist.';
+    } else if (mode === 'specific') {
+      hintEl.textContent = 'Only the selected users below can view this setlist.';
+    } else {
+      hintEl.textContent = 'All signed-in users can view this setlist.';
+    }
+  }
+  if (usersSection) {
+    usersSection.style.display = mode === 'specific' ? 'flex' : 'none';
+  }
+}
+
+function openShareSetlistModal(setlistId) {
+  const setlist = state.setlists.find(s => s.id === setlistId);
+  if (!setlist || !isSetlistOwner(setlist)) return;
+
+  shareModalSetlistId = setlistId;
+  shareModalSelectedUids = new Set(Array.isArray(setlist.sharedWith) ? setlist.sharedWith : []);
+
+  const modal = document.getElementById('share-setlist-modal');
+  const subtitle = document.getElementById('share-setlist-subtitle');
+  const searchInput = document.getElementById('share-setlist-user-search');
+  const usersList = document.getElementById('share-setlist-users-list');
+
+  if (subtitle) subtitle.textContent = setlist.name;
+  if (searchInput) searchInput.value = '';
+
+  const mode = getSetlistShareMode(setlist);
+  const radios = document.querySelectorAll('input[name="share-setlist-mode"]');
+  radios.forEach(r => {
+    r.checked = r.value === mode;
+  });
+
+  updateShareModalModeUI(mode);
+  renderUserPickerList(usersList, '', shareModalSelectedUids);
+
+  if (modal) modal.classList.add('active');
+}
+
+function closeShareSetlistModal() {
+  const modal = document.getElementById('share-setlist-modal');
+  if (modal) modal.classList.remove('active');
+  shareModalSetlistId = null;
+}
+
+async function saveShareSetlistModal() {
+  const setlist = state.setlists.find(s => s.id === shareModalSetlistId);
+  if (!setlist) {
+    closeShareSetlistModal();
+    return;
+  }
+
+  const checkedRadio = document.querySelector('input[name="share-setlist-mode"]:checked');
+  const mode = checkedRadio ? checkedRadio.value : 'private';
+
+  if (mode === 'specific' && shareModalSelectedUids.size === 0) {
+    showToast('Select at least one user, or choose Private.');
+    return;
+  }
+
+  setlist.isShared = mode === 'public';
+  setlist.sharedWith = mode === 'specific' ? Array.from(shareModalSelectedUids) : [];
+
+  try {
+    await dbPutSetlist(db, setlist);
+    closeShareSetlistModal();
+    renderSetlistsList();
+    if (state.activeSetlistId === setlist.id) {
+      renderSetlistEditor();
+    }
+    renderSetlistsDashboard();
+    if (mode === 'public') {
+      showToast('Setlist shared with all users.');
+    } else if (mode === 'specific') {
+      const n = setlist.sharedWith.length;
+      showToast(`Setlist shared with ${n} user${n === 1 ? '' : 's'}.`);
+    } else {
+      showToast('Setlist set to private.');
+    }
+  } catch (err) {
+    console.error(err);
+    showToast('Failed to update sharing settings.');
+  }
+}
+
 function exportSetlistToFile(setlist) {
   if (!setlist) {
     showToast("No setlist to export.");
@@ -128,29 +334,25 @@ function renderSetlistsList() {
 
     const count = setlist.songs.length;
     const countLabel = count === 1 ? '1 song' : `${count} songs`;
+    const isOwner = isSetlistOwner(setlist);
+    const canDelete = canEditSetlist(setlist);
+    const shareMode = getSetlistShareMode(setlist);
+    const shareBadgeHtml = !isOwner && shareMode !== 'private'
+      ? `<span style="font-size: 0.7rem; color: var(--accent-color); font-weight: 600;">${shareMode === 'public' ? 'Public' : 'Shared'}</span>`
+      : '';
 
     item.innerHTML = `
       <div style="flex: 1; min-width: 0;">
         <span class="song-title" style="display: block; margin-bottom: 0.25rem;">${escapeHTML(setlist.name)}</span>
         <div class="song-details">
           <span>${countLabel}</span>
+          ${shareBadgeHtml}
         </div>
       </div>
       <div style="display: flex; gap: 0.2rem; align-items: center; flex-shrink: 0;">
-        ${(state.currentUser && !state.currentUser.isAnonymous && setlist.ownerId === state.currentUser.uid) ? `
-        <button class="toggle-privacy-btn" title="${setlist.isShared ? 'Public - Click to make Private' : 'Private - Click to make Public'}" style="color: ${setlist.isShared ? 'var(--accent-color)' : 'var(--text-secondary)'}; border: none; background: transparent; width: 28px; height: 28px; padding: 0; cursor: pointer; display: flex; align-items: center; justify-content: center; transition: color 0.2s, transform 0.15s ease; border-radius: 4px;">
-          ${setlist.isShared ? `
-          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
-            <circle cx="12" cy="12" r="10"></circle>
-            <line x1="2" y1="12" x2="22" y2="12"></line>
-            <path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"></path>
-          </svg>
-          ` : `
-          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
-            <rect x="3" y="11" width="18" height="11" rx="2" ry="2"></rect>
-            <path d="M7 11V7a5 5 0 0 1 10 0v4"></path>
-          </svg>
-          `}
+        ${isOwner ? `
+        <button class="toggle-privacy-btn" title="${getSetlistShareTitle(setlist, isOwner)}" style="color: ${shareMode !== 'private' ? 'var(--accent-color)' : 'var(--text-secondary)'}; border: none; background: transparent; width: 28px; height: 28px; padding: 0; cursor: pointer; display: flex; align-items: center; justify-content: center; transition: color 0.2s, transform 0.15s ease; border-radius: 4px;">
+          ${getSetlistShareIconSvg(shareMode)}
         </button>
         ` : ''}
         <button class="export-setlist-btn" title="Export Setlist" style="color: var(--text-secondary); border: none; background: transparent; width: 28px; height: 28px; padding: 0; cursor: pointer; display: flex; align-items: center; justify-content: center; transition: color 0.2s, transform 0.15s ease; border-radius: 4px;">
@@ -160,7 +362,7 @@ function renderSetlistsList() {
             <line x1="12" y1="15" x2="12" y2="3"></line>
           </svg>
         </button>
-        <button class="remove-setlist-btn" title="Delete Setlist" style="color: #ef4444; border: none; background: transparent; font-size: 1.2rem; width: 28px; height: 28px; padding: 0; cursor: pointer; display: flex; align-items: center; justify-content: center; transition: color 0.2s, transform 0.15s ease; border-radius: 4px;">×</button>
+        ${canDelete ? `<button class="remove-setlist-btn" title="Delete Setlist" style="color: #ef4444; border: none; background: transparent; font-size: 1.2rem; width: 28px; height: 28px; padding: 0; cursor: pointer; display: flex; align-items: center; justify-content: center; transition: color 0.2s, transform 0.15s ease; border-radius: 4px;">×</button>` : ''}
       </div>
     `;
 
@@ -178,20 +380,15 @@ function renderSetlistsList() {
 
     const privacyBtn = item.querySelector('.toggle-privacy-btn');
     if (privacyBtn) {
-      privacyBtn.addEventListener('click', async (e) => {
+      privacyBtn.addEventListener('click', (e) => {
         e.stopPropagation();
-        setlist.isShared = !setlist.isShared;
-        try {
-          await dbPutSetlist(db, setlist);
-          renderSetlistsList();
-        } catch (err) {
-          console.error(err);
-        }
+        openShareSetlistModal(setlist.id);
       });
     }
 
     const deleteBtn = item.querySelector('.remove-setlist-btn');
-    deleteBtn.addEventListener('click', async (e) => {
+    if (deleteBtn) {
+      deleteBtn.addEventListener('click', async (e) => {
       e.stopPropagation();
       if (confirm(`Are you sure you want to delete the setlist "${setlist.name}" permanently?`)) {
         try {
@@ -210,7 +407,8 @@ function renderSetlistsList() {
           showToast("Failed to delete setlist.");
         }
       }
-    });
+      });
+    }
 
     el.setlistList.appendChild(item);
   });
@@ -220,11 +418,27 @@ function renderSetlistEditor() {
   const setlist = state.setlists.find(s => s.id === state.activeSetlistId);
   if (!setlist) return;
 
-  const isOwner = state.currentUser && !state.currentUser.isAnonymous && setlist.ownerId === state.currentUser.uid;
+  const isOwner = isSetlistOwner(setlist);
+  const shareMode = getSetlistShareMode(setlist);
 
   el.setlistNameInput.value = setlist.name;
   el.setlistNameInput.disabled = !isOwner;
-  if (setlistShareCheckbox) setlistShareCheckbox.checked = setlist.isShared || false;
+  if (setlistShareBtn) {
+    if (shareMode === 'public') {
+      setlistShareBtn.textContent = 'Public';
+      setlistShareBtn.style.color = 'var(--accent-color)';
+      setlistShareBtn.style.borderColor = 'var(--accent-color)';
+    } else if (shareMode === 'specific') {
+      setlistShareBtn.textContent = `Shared (${setlist.sharedWith.length})`;
+      setlistShareBtn.style.color = 'var(--accent-color)';
+      setlistShareBtn.style.borderColor = 'var(--accent-color)';
+    } else {
+      setlistShareBtn.textContent = 'Share';
+      setlistShareBtn.style.color = '';
+      setlistShareBtn.style.borderColor = '';
+    }
+    setlistShareBtn.title = getSetlistShareTitle(setlist, isOwner);
+  }
   if (shareSetlistGroup) {
     shareSetlistGroup.style.display = isOwner ? 'flex' : 'none';
   }
@@ -660,7 +874,8 @@ async function handleCreateAndAddSetlist() {
     id: 'setlist_' + Date.now(),
     name: name,
     songs: [{ songId, transposeOffset }],
-    isShared: false
+    isShared: false,
+    sharedWith: []
   };
 
   try {
@@ -808,7 +1023,7 @@ function renderSetlistsDashboard() {
   if (totalSetsEl) totalSetsEl.textContent = state.setlists.length;
   if (totalSongsEl) totalSongsEl.textContent = state.songs.length;
   if (sharedSetsEl) {
-    sharedSetsEl.textContent = state.setlists.filter(s => s.isShared).length;
+    sharedSetsEl.textContent = state.setlists.filter(s => isSetlistShared(s)).length;
   }
 
   state.setlists.forEach(setlist => {
@@ -840,10 +1055,20 @@ function renderSetlistsDashboard() {
       if (!desc) desc = 'Songs in this setlist are no longer in your library.';
     }
 
-    const privacyBadge = setlist.isShared
-      ? '<span class="bento-card-badge">Public</span>'
-      : '<span class="bento-card-badge private">Private</span>';
+    const isOwner = isSetlistOwner(setlist);
+    const canDelete = canEditSetlist(setlist);
+    const shareMode = getSetlistShareMode(setlist);
 
+    let privacyBadge = '<span class="bento-card-badge private">Private</span>';
+    if (!isOwner && shareMode !== 'private') {
+      privacyBadge = `<span class="bento-card-badge shared">${shareMode === 'public' ? 'Public' : 'Shared with you'}</span>`;
+    } else if (shareMode === 'public') {
+      privacyBadge = '<span class="bento-card-badge">Public</span>';
+    } else if (shareMode === 'specific') {
+      privacyBadge = `<span class="bento-card-badge shared">Shared (${setlist.sharedWith.length})</span>`;
+    }
+
+    const shareActionIcon = shareMode === 'public' ? 'lock_open' : (shareMode === 'specific' ? 'share' : 'lock');
     const countLabel = setlist.songs.length === 1 ? '1 Song' : `${setlist.songs.length} Songs`;
 
     card.innerHTML = `
@@ -863,19 +1088,21 @@ function renderSetlistsDashboard() {
           <span>${countLabel}</span>
         </div>
         <div class="bento-card-actions">
-          ${(state.currentUser && !state.currentUser.isAnonymous) ? `
-          <button class="bento-card-action-btn toggle-privacy" title="${setlist.isShared ? 'Make Private' : 'Make Public'}">
+          ${isOwner ? `
+          <button class="bento-card-action-btn toggle-privacy" title="${getSetlistShareTitle(setlist, isOwner)}">
             <span class="material-symbols-outlined" style="font-size: 16px;">
-              ${setlist.isShared ? 'lock_open' : 'lock'}
+              ${shareActionIcon}
             </span>
           </button>
           ` : ''}
           <button class="bento-card-action-btn export-setlist" title="Export Setlist">
             <span class="material-symbols-outlined" style="font-size: 16px;">download</span>
           </button>
+          ${canDelete ? `
           <button class="bento-card-action-btn delete remove-setlist" title="Delete Setlist">
             <span class="material-symbols-outlined" style="font-size: 16px;">delete</span>
           </button>
+          ` : ''}
         </div>
       </div>
     `;
@@ -911,16 +1138,9 @@ function renderSetlistsDashboard() {
 
     const privacyBtn = card.querySelector('.toggle-privacy');
     if (privacyBtn) {
-      privacyBtn.addEventListener('click', async (e) => {
+      privacyBtn.addEventListener('click', (e) => {
         e.stopPropagation();
-        setlist.isShared = !setlist.isShared;
-        try {
-          await dbPutSetlist(db, setlist);
-          renderSidebar();
-          renderSetlistsDashboard();
-        } catch (err) {
-          console.error(err);
-        }
+        openShareSetlistModal(setlist.id);
       });
     }
 

@@ -169,6 +169,11 @@
   color: var(--text-secondary);
 }
 
+.bento-card-badge.shared {
+  background-color: var(--accent-light);
+  color: var(--accent-color);
+}
+
 .bento-card-body {
   flex: 1;
   display: flex;

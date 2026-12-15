@@ -48,7 +48,8 @@ function dbGetAllSetlists(dbInstance) {
 async function dbPutSetlist(dbInstance, setlist) {
   if (state.currentUser && !state.currentUser.isAnonymous && typeof dbFirestore !== 'undefined' && dbFirestore) {
     if (setlist.ownerId === undefined) setlist.ownerId = state.currentUser.uid;
-    if (setlist.isShared === undefined) setlist.isShared = setlistShareCheckbox ? setlistShareCheckbox.checked : false;
+    if (setlist.isShared === undefined) setlist.isShared = false;
+    if (!Array.isArray(setlist.sharedWith)) setlist.sharedWith = [];
     await dbFirestore.collection('setlists').doc(setlist.id).set(setlist);
   } else {
     return new Promise((resolve, reject) => {
