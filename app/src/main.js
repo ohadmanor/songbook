@@ -75,16 +75,150 @@ async function init() {
   handleResponsiveLayout();
 }
 
+const SONG_SORT_ORDERS = ['name-en-he', 'name-he-en', 'date', 'user'];
+
+function isHebrewTitle(song) {
+  const title = String((song && song.title) || '').trim();
+  const match = title.match(/[A-Za-z\u0590-\u05FF]/);
+  if (match) {
+    return /[\u0590-\u05FF]/.test(match[0]);
+  }
+  return Boolean(song && song.isRTL);
+}
+
+function normalizeTimestamp(value) {
+  if (value == null || value === '') return 0;
+  if (typeof value === 'number') return Number.isFinite(value) ? value : 0;
+  if (typeof value === 'object' && typeof value.toMillis === 'function') {
+    const ms = value.toMillis();
+    return Number.isFinite(ms) ? ms : 0;
+  }
+  if (typeof value === 'object' && typeof value.seconds === 'number') {
+    return value.seconds * 1000;
+  }
+  if (typeof value === 'string') {
+    const num = Number(value);
+    if (Number.isFinite(num) && num > 0) return num;
+    const parsed = Date.parse(value);
+    return Number.isFinite(parsed) ? parsed : 0;
+  }
+  return 0;
+}
+
+function getSongTimestamp(song) {
+  if (!song) return 0;
+  const updated = normalizeTimestamp(song.updatedAt);
+  if (updated > 0) return updated;
+  const created = normalizeTimestamp(song.createdAt);
+  if (created > 0) return created;
+  if (typeof song.id === 'string') {
+    const match = song.id.match(/^custom_(\d{10,13})(?:$|_)/);
+    if (match) {
+      const ts = Number(match[1]);
+      if (Number.isFinite(ts) && ts > 0) {
+        return match[1].length === 10 ? ts * 1000 : ts;
+      }
+    }
+  }
+  return 0;
+}
+
+function getSongUserLabel(song) {
+  if (!song) return '';
+  const ownerId = song.ownerId;
+  if (ownerId && state.currentUser && !state.currentUser.isAnonymous && state.currentUser.uid === ownerId) {
+    const selfName = (state.currentUser.displayName || state.currentUser.email || '').trim();
+    if (selfName) return selfName;
+  }
+  if (ownerId && Array.isArray(state.knownUsers)) {
+    const user = state.knownUsers.find(u => u && u.uid === ownerId);
+    if (user) {
+      const knownName = (user.displayName || user.email || '').trim();
+      if (knownName) return knownName;
+    }
+  }
+  if (song.ownerName && String(song.ownerName).trim()) {
+    return String(song.ownerName).trim();
+  }
+  if (ownerId && String(ownerId).trim()) {
+    return String(ownerId).trim();
+  }
+  return '';
+}
+
+function compareTitlesByLanguage(a, b, hebrewFirst) {
+  const aHe = isHebrewTitle(a);
+  const bHe = isHebrewTitle(b);
+  if (aHe !== bHe) {
+    return hebrewFirst ? (aHe ? -1 : 1) : (aHe ? 1 : -1);
+  }
+  const locale = aHe ? 'he' : 'en';
+  return String(a.title || '').localeCompare(String(b.title || ''), locale, { sensitivity: 'base' });
+}
+
+function formatSongSortDate(timestamp) {
+  if (!timestamp) return '';
+  const d = new Date(timestamp);
+  if (Number.isNaN(d.getTime())) return '';
+  try {
+    return d.toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' });
+  } catch (e) {
+    return d.toISOString().slice(0, 10);
+  }
+}
+
 function sortSongs() {
+  const sortOrder = SONG_SORT_ORDERS.includes(state.songSortOrder) ? state.songSortOrder : 'name-en-he';
   const sortFn = (a, b) => {
-    const aFav = state.favorites.includes(a.id);
-    const bFav = state.favorites.includes(b.id);
-    if (aFav && !bFav) return -1;
-    if (!aFav && bFav) return 1;
-    return a.title.localeCompare(b.title);
+    if (sortOrder === 'name-he-en') {
+      return compareTitlesByLanguage(a, b, true);
+    }
+    if (sortOrder === 'date') {
+      const aTs = getSongTimestamp(a);
+      const bTs = getSongTimestamp(b);
+      if (aTs !== bTs) return bTs - aTs;
+      return compareTitlesByLanguage(a, b, false);
+    }
+    if (sortOrder === 'user') {
+      const aUser = getSongUserLabel(a);
+      const bUser = getSongUserLabel(b);
+      if (aUser && !bUser) return -1;
+      if (!aUser && bUser) return 1;
+      if (aUser && bUser) {
+        const cmp = aUser.localeCompare(bUser, undefined, { sensitivity: 'base' });
+        if (cmp !== 0) return cmp;
+      }
+      return compareTitlesByLanguage(a, b, false);
+    }
+    return compareTitlesByLanguage(a, b, false);
   };
   state.songs.sort(sortFn);
   state.filteredSongs.sort(sortFn);
+}
+
+function updateSongSortUI() {
+  if (!el.songSortPopup) return;
+  const options = el.songSortPopup.querySelectorAll('.song-sort-option');
+  let activeLabel = '';
+  options.forEach(opt => {
+    const isActive = opt.getAttribute('data-sort') === state.songSortOrder;
+    opt.classList.toggle('active', isActive);
+    opt.setAttribute('aria-checked', isActive ? 'true' : 'false');
+    if (isActive) {
+      const labelEl = opt.querySelector('span');
+      activeLabel = labelEl ? labelEl.textContent : '';
+    }
+  });
+  if (el.songSortBtn) {
+    el.songSortBtn.title = activeLabel ? `Sort songs: ${activeLabel}` : 'Sort songs';
+  }
+}
+
+function setSongSortPopupOpen(isOpen) {
+  if (!el.songSortPopup || !el.songSortBtn) return;
+  el.songSortPopup.classList.toggle('active', isOpen);
+  el.songSortBtn.classList.toggle('open', isOpen);
+  el.songSortBtn.setAttribute('aria-expanded', isOpen ? 'true' : 'false');
 }
 
 function loadSettings() {
@@ -110,6 +244,11 @@ function loadSettings() {
   if (el.instrumentSelect) {
     el.instrumentSelect.value = savedInstrument;
   }
+
+  // Song list sort order
+  const savedSortOrder = localStorage.getItem('songSortOrder');
+  state.songSortOrder = SONG_SORT_ORDERS.includes(savedSortOrder) ? savedSortOrder : 'name-en-he';
+  updateSongSortUI();
 }
 
 
@@ -207,6 +346,26 @@ function bindEvents(db) {
       performSearch(e.target.value, el.searchInput);
     });
   }
+  if (el.songSortBtn && el.songSortPopup) {
+    el.songSortBtn.addEventListener('click', (e) => {
+      e.stopPropagation();
+      const willOpen = !el.songSortPopup.classList.contains('active');
+      setSongSortPopupOpen(willOpen);
+    });
+
+    el.songSortPopup.addEventListener('click', (e) => {
+      const option = e.target.closest('.song-sort-option');
+      if (!option) return;
+      const value = option.getAttribute('data-sort');
+      const nextOrder = SONG_SORT_ORDERS.includes(value) ? value : 'name-en-he';
+      state.songSortOrder = nextOrder;
+      localStorage.setItem('songSortOrder', nextOrder);
+      updateSongSortUI();
+      setSongSortPopupOpen(false);
+      sortSongs();
+      renderSongList();
+    });
+  }
   if (el.toolbarSearchInput) {
     el.toolbarSearchInput.addEventListener('input', (e) => {
       performSearch(e.target.value, el.toolbarSearchInput);
@@ -219,13 +378,16 @@ function bindEvents(db) {
     });
   }
 
-  // Close search dropdowns when clicking outside
+  // Close search dropdowns and sort popup when clicking outside
   document.addEventListener('click', (e) => {
     if (el.toolbarSearchDropdown && !e.target.closest('.search-wrapper')) {
       el.toolbarSearchDropdown.style.display = 'none';
     }
     if (el.setlistAddSongDropdown && !e.target.closest('#setlist-add-song-search') && !e.target.closest('#setlist-add-song-dropdown')) {
       el.setlistAddSongDropdown.style.display = 'none';
+    }
+    if (el.songSortPopup && el.songSortPopup.classList.contains('active') && !e.target.closest('.song-sort-wrapper')) {
+      setSongSortPopupOpen(false);
     }
   });
 
@@ -376,10 +538,16 @@ function bindEvents(db) {
     });
   }
 
-  // Escape key to exit fullscreen
+  // Escape key to close sort popup or exit fullscreen
   document.addEventListener('keydown', (e) => {
-    if (e.key === 'Escape' && state.isFullscreen) {
-      toggleFullscreen(false);
+    if (e.key === 'Escape') {
+      if (el.songSortPopup && el.songSortPopup.classList.contains('active')) {
+        setSongSortPopupOpen(false);
+        return;
+      }
+      if (state.isFullscreen) {
+        toggleFullscreen(false);
+      }
     }
   });
 
@@ -570,8 +738,18 @@ function bindEvents(db) {
 
   // Persist a song record to Firestore (signed-in) or IndexedDB + local dev server.
   const persistSong = async (song) => {
+    const now = Date.now();
+    song.createdAt = song.createdAt || now;
+    song.updatedAt = now;
+
     if (state.currentUser && !state.currentUser.isAnonymous && typeof dbFirestore !== 'undefined' && dbFirestore) {
+      const selfName = (state.currentUser.displayName || state.currentUser.email || '').trim();
       song.ownerId = song.ownerId || state.currentUser.uid;
+      if (song.ownerId === state.currentUser.uid && selfName) {
+        song.ownerName = selfName;
+      } else if (!song.ownerName && selfName) {
+        song.ownerName = selfName;
+      }
       try {
         await dbFirestore.collection('songs').doc(song.id).set(song);
         return { ok: true, mode: 'cloud' };
@@ -2064,6 +2242,17 @@ function renderSongList() {
     const langTag = song.isRTL ? '<span style="font-size: 0.7rem; background: var(--border-color); padding: 1px 4px; border-radius: 4px; color: var(--text-secondary);">עב</span>' : '';
     const keyLabel = song.key ? `<span style="font-family: 'JetBrains Mono', monospace; font-weight: bold;">${song.key}</span>` : '';
 
+    let sortMetaHtml = '';
+    if (state.songSortOrder === 'date') {
+      const formattedDate = formatSongSortDate(getSongTimestamp(song));
+      if (formattedDate) {
+        sortMetaHtml = `<span class="song-meta-badge" title="Last edited / created: ${escapeHTML(formattedDate)}">${escapeHTML(formattedDate)}</span>`;
+      }
+    } else if (state.songSortOrder === 'user') {
+      const userLabel = getSongUserLabel(song) || 'Unknown';
+      sortMetaHtml = `<span class="song-meta-badge" title="${escapeHTML(userLabel)}">${escapeHTML(userLabel)}</span>`;
+    }
+
     const isLoggedIn = state.currentUser && !state.currentUser.isAnonymous;
     const isFav = state.favorites && state.favorites.includes(song.id);
     const favIcon = isFav ? 'star' : 'star_border';
@@ -2083,6 +2272,7 @@ function renderSongList() {
       <div class="song-details" style="margin-left: 1.5rem;">
         <span>${escapeHTML(song.artist)}</span>
         <div style="display: flex; gap: 0.4rem; align-items: center;">
+          ${sortMetaHtml}
           ${langTag}
           ${keyLabel}
         </div>

@@ -38,14 +38,42 @@
         <button class="tab-btn" id="tab-setlists-btn">Setlists</button>
       </div>
       
-      <!-- Search Input -->
+      <!-- Search Input & Sort -->
       <div class="search-container" id="search-container">
-        <div class="search-wrapper">
-          <!-- Search Icon SVG -->
-          <svg class="search-icon" viewBox="0 0 24 24">
-            <path d="M15.5 14h-.79l-.28-.27C15.41 12.59 16 11.11 16 9.5 16 5.91 13.09 3 9.5 3S3 5.91 3 9.5 5.91 16 9.5 16c1.61 0 3.09-.59 4.23-1.57l.27.28v.79l5 4.99L20.49 19l-4.99-5zm-6 0C7.01 14 5 11.99 5 9.5S7.01 5 9.5 5 14 7.01 14 9.5 11.99 14 9.5 14z"/>
-          </svg>
-          <input type="text" class="search-input" id="search-input" placeholder="Search by title, artist, key..." autocomplete="off">
+        <div class="search-sort-row">
+          <div class="search-wrapper" style="flex: 1; min-width: 0;">
+            <!-- Search Icon SVG -->
+            <svg class="search-icon" viewBox="0 0 24 24">
+              <path d="M15.5 14h-.79l-.28-.27C15.41 12.59 16 11.11 16 9.5 16 5.91 13.09 3 9.5 3S3 5.91 3 9.5 5.91 16 9.5 16c1.61 0 3.09-.59 4.23-1.57l.27.28v.79l5 4.99L20.49 19l-4.99-5zm-6 0C7.01 14 5 11.99 5 9.5S7.01 5 9.5 5 14 7.01 14 9.5 11.99 14 9.5 14z"/>
+            </svg>
+            <input type="text" class="search-input" id="search-input" placeholder="Search by title, artist, key..." autocomplete="off">
+          </div>
+          <div class="song-sort-wrapper">
+            <button type="button" class="song-sort-btn" id="song-sort-btn" title="Sort songs" aria-label="Sort songs" aria-haspopup="menu" aria-expanded="false">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+                <path d="M3 18h6v-2H3v2zm0-5h12v-2H3v2zm0-7v2h18V6H3z"/>
+              </svg>
+            </button>
+            <div class="song-sort-popup" id="song-sort-popup" role="menu" aria-label="Sort songs">
+              <div class="song-sort-popup-header">Sort by</div>
+              <button type="button" class="song-sort-option" role="menuitemradio" aria-checked="true" data-sort="name-en-he">
+                <span>Name (EN → HE)</span>
+                <span class="song-sort-check" aria-hidden="true">✓</span>
+              </button>
+              <button type="button" class="song-sort-option" role="menuitemradio" aria-checked="false" data-sort="name-he-en">
+                <span>Name (HE → EN)</span>
+                <span class="song-sort-check" aria-hidden="true">✓</span>
+              </button>
+              <button type="button" class="song-sort-option" role="menuitemradio" aria-checked="false" data-sort="date">
+                <span>Last Edited / Created</span>
+                <span class="song-sort-check" aria-hidden="true">✓</span>
+              </button>
+              <button type="button" class="song-sort-option" role="menuitemradio" aria-checked="false" data-sort="user">
+                <span>By User</span>
+                <span class="song-sort-check" aria-hidden="true">✓</span>
+              </button>
+            </div>
+          </div>
         </div>
       </div>
       

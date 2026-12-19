@@ -8,11 +8,33 @@ let unsubscribeSetlists = null;
 let unsubscribeFavorites = null;
 let unsubscribeUsers = null;
 
+// Bump this value whenever all signed-in users should be forced to sign in again.
+const AUTH_SESSION_VERSION = '2026-12-19-1';
+const AUTH_SESSION_VERSION_KEY = 'authSessionVersion';
+let pendingInteractiveLogin = false;
+
 function initAuthAndSync() {
   if (typeof firebase !== 'undefined') {
     try {
       firebase.auth().onAuthStateChanged((user) => {
         if (user) {
+          if (!user.isAnonymous) {
+            if (pendingInteractiveLogin) {
+              pendingInteractiveLogin = false;
+              localStorage.setItem(AUTH_SESSION_VERSION_KEY, AUTH_SESSION_VERSION);
+            } else if (localStorage.getItem(AUTH_SESSION_VERSION_KEY) !== AUTH_SESSION_VERSION) {
+              localStorage.setItem(AUTH_SESSION_VERSION_KEY, AUTH_SESSION_VERSION);
+              firebase.auth().signOut().catch(console.error);
+              if (typeof AndroidApp !== 'undefined' && AndroidApp.signOut) {
+                AndroidApp.signOut();
+              }
+              if (typeof showToast === 'function') {
+                showToast("Session reset — please sign in again.");
+              }
+              return;
+            }
+          }
+
           state.currentUser = user;
           if (!user.isAnonymous) {
             userInfo.style.display = 'flex';
@@ -62,12 +84,17 @@ function initAuthAndSync() {
 
   if (loginBtn) {
     loginBtn.addEventListener('click', () => {
+      pendingInteractiveLogin = true;
       if (typeof AndroidApp !== 'undefined' && AndroidApp.startGoogleSignIn) {
         AndroidApp.startGoogleSignIn();
       } else if (typeof firebase !== 'undefined' && firebase.auth) {
         const provider = new firebase.auth.GoogleAuthProvider();
-        firebase.auth().signInWithPopup(provider).catch(console.error);
+        firebase.auth().signInWithPopup(provider).catch((err) => {
+          pendingInteractiveLogin = false;
+          console.error(err);
+        });
       } else {
+        pendingInteractiveLogin = false;
         alert("Authentication is currently unavailable.");
       }
     });
@@ -98,9 +125,11 @@ function initAuthAndSync() {
   }
 
   window.handleNativeGoogleLogin = function(idToken) {
+    pendingInteractiveLogin = true;
     if (typeof firebase !== 'undefined' && firebase.auth) {
       const credential = firebase.auth.GoogleAuthProvider.credential(idToken);
       firebase.auth().signInWithCredential(credential).catch(err => {
+        pendingInteractiveLogin = false;
         console.error("Firebase Auth failed with native token:", err);
         if (typeof AndroidApp !== 'undefined' && AndroidApp.showToast) {
           AndroidApp.showToast("Login Failed: " + err.message);
@@ -109,6 +138,7 @@ function initAuthAndSync() {
         }
       });
     } else {
+      pendingInteractiveLogin = false;
       if (typeof AndroidApp !== 'undefined' && AndroidApp.showToast) {
         AndroidApp.showToast("Login Failed: Firebase is not initialized");
       }
@@ -196,6 +226,10 @@ function startRealtimeSync() {
         return nameA.localeCompare(nameB);
       });
       state.knownUsers = users;
+      if (state.songSortOrder === 'user') {
+        sortSongs();
+        renderSongList();
+      }
       const shareModal = document.getElementById('share-setlist-modal');
       if (shareModal && shareModal.classList.contains('active') && typeof renderUserPickerList === 'function') {
         const usersList = document.getElementById('share-setlist-users-list');

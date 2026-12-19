@@ -65,7 +65,126 @@
 }
 
 .search-container {
-  padding: 1rem 1.5rem;
+  padding: 0.9rem 1.25rem 0.75rem;
+}
+
+.search-sort-row {
+  display: flex;
+  align-items: center;
+  gap: 0.45rem;
+}
+
+.song-sort-wrapper {
+  position: relative;
+  flex-shrink: 0;
+}
+
+.song-sort-btn {
+  width: 36px;
+  height: 36px;
+  padding: 0;
+  border-radius: 8px;
+  border: 1px solid var(--border-color);
+  background-color: var(--bg-primary);
+  color: var(--text-secondary);
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  transition: border-color 0.2s, color 0.2s, background-color 0.2s;
+}
+
+.song-sort-btn:hover,
+.song-sort-btn.open {
+  border-color: var(--accent-color);
+  color: var(--accent-color);
+  background-color: var(--accent-light);
+}
+
+.song-sort-popup {
+  position: absolute;
+  top: calc(100% + 6px);
+  right: 0;
+  min-width: 200px;
+  background-color: var(--bg-primary);
+  border: 1px solid var(--border-color);
+  border-radius: 10px;
+  box-shadow: var(--shadow-lg);
+  padding: 0.35rem;
+  display: none;
+  flex-direction: column;
+  gap: 2px;
+  z-index: 250;
+}
+
+.song-sort-popup.active {
+  display: flex;
+}
+
+.song-sort-popup-header {
+  font-size: 0.7rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--text-secondary);
+  padding: 0.3rem 0.55rem 0.2rem;
+}
+
+.song-sort-option {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  padding: 0.45rem 0.6rem;
+  border: none;
+  border-radius: 7px;
+  background: transparent;
+  color: var(--text-primary);
+  font-size: 0.83rem;
+  font-weight: 500;
+  text-align: left;
+  cursor: pointer;
+  transition: background-color 0.15s, color 0.15s;
+}
+
+.song-sort-option:hover {
+  background-color: var(--accent-light);
+}
+
+.song-sort-option.active {
+  color: var(--accent-color);
+  background-color: var(--accent-light);
+  font-weight: 600;
+}
+
+.song-sort-check {
+  opacity: 0;
+  font-weight: 700;
+  font-size: 0.85rem;
+}
+
+.song-sort-option.active .song-sort-check {
+  opacity: 1;
+}
+
+.song-meta-badge {
+  font-size: 0.7rem;
+  color: var(--text-secondary);
+  background: var(--bg-primary);
+  border: 1px solid var(--border-color);
+  padding: 1px 5px;
+  border-radius: 4px;
+  max-width: 110px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.song-item.active .song-meta-badge {
+  color: rgba(255, 255, 255, 0.9);
+  background: rgba(255, 255, 255, 0.16);
+  border-color: rgba(255, 255, 255, 0.25);
 }
 
 .search-wrapper {
