@@ -470,4 +470,20 @@
   .youtube-dock.mode-pip .youtube-iframe-wrap {
     max-height: 190px;
   }
+
+  .youtube-transport-btn,
+  .youtube-play-btn {
+    height: 34px;
+    padding: 5px 12px;
+  }
+
+  .youtube-seek-bar::-webkit-slider-thumb {
+    width: 16px;
+    height: 16px;
+  }
+
+  .youtube-seek-bar::-moz-range-thumb {
+    width: 16px;
+    height: 16px;
+  }
 }

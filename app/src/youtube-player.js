@@ -11,6 +11,10 @@ let ytPendingLoad = null;
 let ytIsPlaying = false;
 const YT_SPEEDS = [1, 0.75, 0.5];
 let ytSpeedIndex = 0;
+const YT_SEEK_SECONDS = 10;
+let ytCurrentStartSeconds = 0;
+let ytIsSeeking = false;
+let ytSeekLockUntil = 0;
 
 // --- Key-matched audio --------------------------------------------------------
 // The player is a cross-origin iframe, so this page cannot reach its audio. In
@@ -154,15 +158,76 @@ function updateYouTubeDockControlsUI() {
   }
 }
 
+function updateYouTubeTimeUI(currentSec, durationSec) {
+  const readout = document.getElementById('yt-time-readout');
+  const durationEl = document.getElementById('yt-duration-readout');
+  const seekBar = document.getElementById('yt-seek-bar');
+  const safeCurrent = Math.max(0, Number(currentSec) || 0);
+  const safeDuration = Math.max(0, Number(durationSec) || 0);
+
+  if (readout) {
+    readout.textContent = formatYtTime(safeCurrent);
+  }
+  if (durationEl) {
+    durationEl.textContent = safeDuration > 0 ? formatYtTime(safeDuration) : '--:--';
+  }
+  if (seekBar) {
+    const maxVal = safeDuration > 0 ? Math.floor(safeDuration) : 0;
+    const clampedVal = maxVal > 0 ? Math.min(Math.floor(safeCurrent), maxVal) : 0;
+    seekBar.max = String(maxVal);
+    seekBar.value = String(clampedVal);
+    seekBar.disabled = !(maxVal > 0);
+    const pct = maxVal > 0 ? Math.min(100, (clampedVal / maxVal) * 100) : 0;
+    seekBar.style.setProperty('--yt-progress', `${pct}%`);
+  }
+}
+
+function syncYouTubeTimeFromPlayer() {
+  if (!ytPlayer || !ytPlayerReady || typeof ytPlayer.getCurrentTime !== 'function') return;
+  if (ytIsSeeking || Date.now() < ytSeekLockUntil) return;
+  const current = ytPlayer.getCurrentTime() || 0;
+  const duration = typeof ytPlayer.getDuration === 'function' ? (ytPlayer.getDuration() || 0) : 0;
+  updateYouTubeTimeUI(current, duration);
+}
+
+function seekYouTubeTo(seconds) {
+  if (!ytPlayer || !ytPlayerReady || typeof ytPlayer.seekTo !== 'function') return;
+  const duration = typeof ytPlayer.getDuration === 'function' ? (ytPlayer.getDuration() || 0) : 0;
+  let target = Math.max(0, Number(seconds) || 0);
+  if (duration > 0) {
+    target = Math.min(duration, target);
+  }
+  ytSeekLockUntil = Date.now() + 600;
+  ytPlayer.seekTo(target, true);
+  updateYouTubeTimeUI(target, duration);
+}
+
+function seekYouTubeBy(deltaSeconds) {
+  if (!ytPlayer || !ytPlayerReady || typeof ytPlayer.seekTo !== 'function') return;
+  const current = typeof ytPlayer.getCurrentTime === 'function' ? (ytPlayer.getCurrentTime() || 0) : 0;
+  seekYouTubeTo(current + deltaSeconds);
+}
+
+function restartYouTubeVideo() {
+  if (!ytPlayer || !ytPlayerReady || typeof ytPlayer.seekTo !== 'function') return;
+  seekYouTubeTo(ytCurrentStartSeconds || 0);
+  const YTState = window.YT && window.YT.PlayerState;
+  const playerState = typeof ytPlayer.getPlayerState === 'function' ? ytPlayer.getPlayerState() : null;
+  if (YTState && playerState === YTState.ENDED && typeof ytPlayer.playVideo === 'function') {
+    ytPlayer.playVideo();
+  }
+  const syncCheckbox = document.getElementById('yt-sync-scroll');
+  if (syncCheckbox && syncCheckbox.checked && el && el.songViewport) {
+    el.songViewport.scrollTop = 0;
+    state.scrollAccumulator = 0;
+    state.lastSetScrollTop = 0;
+  }
+}
+
 function startYtTimePolling() {
   stopYtTimePolling();
-  ytTimeInterval = setInterval(() => {
-    if (!ytPlayer || !ytPlayerReady || typeof ytPlayer.getCurrentTime !== 'function') return;
-    const readout = document.getElementById('yt-time-readout');
-    if (readout) {
-      readout.textContent = formatYtTime(ytPlayer.getCurrentTime());
-    }
-  }, 500);
+  syncYouTubeTimeFromPlayer();
+  ytTimeInterval = setInterval(syncYouTubeTimeFromPlayer, 500);
 }
 
 function stopYtTimePolling() {
@@ -345,7 +410,11 @@ function createOrLoadYouTubeVideo(parsed, autoplay = false) {
   const frameWrap = document.getElementById('yt-iframe-target');
   if (!frameWrap) return;
 
+  ytCurrentStartSeconds = parsed.startSeconds || 0;
+  ytSeekLockUntil = 0;
+  ytIsSeeking = false;
   setYouTubeStatusMessage('');
+  updateYouTubeTimeUI(ytCurrentStartSeconds, 0);
 
   loadYouTubeIframeApi()
     .then(() => {
@@ -363,8 +432,7 @@ function createOrLoadYouTubeVideo(parsed, autoplay = false) {
             startSeconds: parsed.startSeconds || 0
           });
         }
-        const readout = document.getElementById('yt-time-readout');
-        if (readout) readout.textContent = formatYtTime(parsed.startSeconds || 0);
+        updateYouTubeTimeUI(parsed.startSeconds || 0, 0);
         return;
       }
 
@@ -391,6 +459,7 @@ function createOrLoadYouTubeVideo(parsed, autoplay = false) {
             ytPlayerReady = true;
             event.target.setPlaybackRate(YT_SPEEDS[ytSpeedIndex]);
             syncYouTubePitch();
+            syncYouTubeTimeFromPlayer();
             if (ytPendingLoad && ytPendingLoad.parsed.videoId !== parsed.videoId) {
               const next = ytPendingLoad;
               ytPendingLoad = null;
@@ -415,9 +484,12 @@ function createOrLoadYouTubeVideo(parsed, autoplay = false) {
             } else if (event.data === YTState.PAUSED || event.data === YTState.ENDED) {
               ytIsPlaying = false;
               stopYtTimePolling();
+              syncYouTubeTimeFromPlayer();
               if (syncEnabled && state.isScrolling && typeof toggleAutoScroll === 'function') {
                 toggleAutoScroll();
               }
+            } else if (event.data === YTState.CUED) {
+              syncYouTubeTimeFromPlayer();
             }
             updateYouTubeDockControlsUI();
           },
@@ -520,6 +592,10 @@ function onActiveSongChangedForYouTube(song) {
 
 function initYouTubeDockListeners() {
   const playBtn = document.getElementById('yt-playpause-btn');
+  const restartBtn = document.getElementById('yt-restart-btn');
+  const rewindBtn = document.getElementById('yt-rewind-btn');
+  const forwardBtn = document.getElementById('yt-forward-btn');
+  const seekBar = document.getElementById('yt-seek-bar');
   const speedBtn = document.getElementById('yt-speed-btn');
   const expandBtn = document.getElementById('yt-expand-btn');
   const closeBtn = document.getElementById('yt-close-btn');
@@ -534,6 +610,40 @@ function initYouTubeDockListeners() {
       } else {
         ytPlayer.playVideo();
       }
+    });
+  }
+
+  if (restartBtn) {
+    restartBtn.addEventListener('click', () => {
+      restartYouTubeVideo();
+    });
+  }
+
+  if (rewindBtn) {
+    rewindBtn.addEventListener('click', () => {
+      seekYouTubeBy(-YT_SEEK_SECONDS);
+    });
+  }
+
+  if (forwardBtn) {
+    forwardBtn.addEventListener('click', () => {
+      seekYouTubeBy(YT_SEEK_SECONDS);
+    });
+  }
+
+  if (seekBar) {
+    seekBar.addEventListener('input', () => {
+      ytIsSeeking = true;
+      const val = Number(seekBar.value) || 0;
+      const max = Number(seekBar.max) || 0;
+      const readout = document.getElementById('yt-time-readout');
+      if (readout) readout.textContent = formatYtTime(val);
+      const pct = max > 0 ? Math.min(100, (val / max) * 100) : 0;
+      seekBar.style.setProperty('--yt-progress', `${pct}%`);
+    });
+    seekBar.addEventListener('change', () => {
+      ytIsSeeking = false;
+      seekYouTubeTo(Number(seekBar.value) || 0);
     });
   }
 

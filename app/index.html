@@ -315,8 +315,6 @@
             <div class="youtube-iframe-wrap" id="yt-iframe-wrap">
               <div id="yt-iframe-target"></div>
             </div>
-            <button type="button" class="btn youtube-play-btn" id="yt-playpause-btn">Play</button>
-            <span class="youtube-time" id="yt-time-readout">00:00</span>
             <span class="youtube-dock-title" id="yt-dock-title"></span>
           </div>
           <div class="youtube-dock-right">
@@ -328,6 +326,33 @@
               </svg>
             </button>
             <button type="button" class="btn youtube-close-btn" id="yt-close-btn" title="Close YouTube Player" aria-label="Close YouTube Player">×</button>
+          </div>
+        </div>
+        <div class="youtube-dock-controls">
+          <div class="youtube-seek-row">
+            <span class="youtube-time" id="yt-time-readout">00:00</span>
+            <input type="range" class="youtube-seek-bar" id="yt-seek-bar" min="0" max="0" step="1" value="0" aria-label="Seek video position" disabled>
+            <span class="youtube-time" id="yt-duration-readout">--:--</span>
+          </div>
+          <div class="youtube-transport-row">
+            <button type="button" class="btn youtube-transport-btn" id="yt-restart-btn" title="Start Over" aria-label="Start Over">
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+                <path d="M6 6h2v12H6zm3.5 6l8.5 6V6z"/>
+              </svg>
+            </button>
+            <button type="button" class="btn youtube-transport-btn youtube-skip-btn" id="yt-rewind-btn" title="Rewind 10 seconds" aria-label="Rewind 10 seconds">
+              <svg width="13" height="13" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+                <path d="M11 18V6l-8.5 6 8.5 6zm.5-6l8.5 6V6l-8.5 6z"/>
+              </svg>
+              <span>10s</span>
+            </button>
+            <button type="button" class="btn youtube-play-btn" id="yt-playpause-btn">Play</button>
+            <button type="button" class="btn youtube-transport-btn youtube-skip-btn" id="yt-forward-btn" title="Forward 10 seconds" aria-label="Forward 10 seconds">
+              <span>10s</span>
+              <svg width="13" height="13" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+                <path d="M4 18l8.5-6L4 6v12zm9-12v12l8.5-6L13 6z"/>
+              </svg>
+            </button>
           </div>
         </div>
         <div class="youtube-dock-status" id="yt-dock-status" style="display: none;"></div>

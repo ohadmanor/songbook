@@ -1620,7 +1620,7 @@ input:checked + .toggle-slider:before {
 }
 
 .youtube-dock.mode-pip {
-  width: 264px;
+  width: 280px;
 }
 
 .app-container.fullscreen .youtube-dock {
@@ -1677,7 +1677,12 @@ input:checked + .toggle-slider:before {
 }
 
 .youtube-dock.mode-pip .youtube-dock-left {
+  flex: 1 0 100%;
   flex-wrap: wrap;
+}
+
+.youtube-dock.mode-pip .youtube-dock-right {
+  margin-left: auto;
 }
 
 .youtube-dock.mode-pip .youtube-iframe-wrap {
@@ -1688,12 +1693,103 @@ input:checked + .toggle-slider:before {
   order: -1;
 }
 
+.youtube-dock-controls {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  padding: 5px 8px 7px;
+  border-top: 1px solid var(--border-color);
+  background-color: var(--bg-secondary);
+}
+
+.youtube-seek-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.youtube-seek-bar {
+  -webkit-appearance: none;
+  appearance: none;
+  flex: 1;
+  min-width: 0;
+  height: 4px;
+  border-radius: 999px;
+  background: linear-gradient(
+    to right,
+    #ef4444 0%,
+    #ef4444 var(--yt-progress, 0%),
+    var(--border-color) var(--yt-progress, 0%),
+    var(--border-color) 100%
+  );
+  outline: none;
+  cursor: pointer;
+}
+
+.youtube-seek-bar:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+
+.youtube-seek-bar::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  background: #ef4444;
+  border: 2px solid var(--bg-primary);
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.25);
+  cursor: pointer;
+}
+
+.youtube-seek-bar::-moz-range-thumb {
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  background: #ef4444;
+  border: 2px solid var(--bg-primary);
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.25);
+  cursor: pointer;
+}
+
+.youtube-transport-row {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+}
+
+.youtube-transport-btn {
+  flex: none !important;
+  width: auto !important;
+  height: 28px;
+  min-width: 30px;
+  padding: 3px 8px;
+  font-size: 0.72rem;
+  font-weight: 600;
+  line-height: 1;
+  border-radius: 8px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 3px;
+}
+
+.youtube-skip-btn span {
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 0.68rem;
+}
+
 .youtube-play-btn {
   flex: none !important;
   width: auto !important;
-  padding: 3px 9px;
+  height: 28px;
+  min-width: 62px;
+  padding: 3px 12px;
   font-size: 0.75rem;
   font-weight: 700;
+  border-radius: 8px;
   background-color: #ef4444;
   border-color: #ef4444;
   color: #ffffff;
